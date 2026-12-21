@@ -1,0 +1,42 @@
+# Godot Quest Live
+
+[한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
+
+An experimental Godot 4.8 editor plugin for iterating on Quest from a Mac. The goal is to keep the headset on and the XR session running while editing a scene and its code. **No headset run has been verified yet.** The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
+
+## Start locally
+
+Open this folder in Godot 4.8 stable. The project enables Quest Live. For a desktop smoke test, run the following from the repository root and press Space or Enter to change the cube color.
+
+```sh
+G=/Applications/Godot.app/Contents/MacOS/Godot
+"$G" --path . --xr-mode off
+```
+
+### VR Preview on the Mac
+
+Follow the [USB Direct setup](docs/vr.md). Connect in PippinVR, close the ordinary editor, then run `tools/vr-editor.sh --check` and `tools/vr-editor.sh`. Enable **Synchronize Scene Changes** and **Synchronize Script Changes** in Debug. Use VR Preview or F5 for the main scene and F6 for the current scene. A successful environment check does not establish a headset connection.
+
+### MR Device on Quest
+
+1. Follow [Android setup](docs/adb.md). Install the Android build template, configure the SDK, Java and debug signing, and install a compatible [OpenXR Vendors release](https://github.com/GodotVR/godot_openxr_vendors/releases). Configure Meta XR and passthrough in the Quest preset and project. Enable [Environment Depth](https://godotvr.github.io/godot_openxr_vendors/manual/meta/environment_depth.html) and check spatial data permissions for occlusion. The sample tries alpha blending and starts depth on supported Android XR sessions. CPU depth queries are outside this prototype.
+2. Create the build directory with `mkdir -p build`. Export the Quest **debug** APK and install it once with `adb install -r build/quest.apk`. Use the same package ID in the dock and export preset. The sample sync does not require remote filesystem or debugger flags.
+3. Keep the sample scene open. **MR Device restarts the installed app** and restores USB forwarding. During editing, leave it running. Move, rotate or scale Cube, change its material override albedo, or save a new body for [trigger_color](sample/behavior.gd) and press the trigger. Check that the frame and hit counts continue. The dock displays an acknowledgment when the client reports applying the current snapshot. Use A or X to toggle available depth occlusion.
+4. Use the dock reconnect button to restore USB forwarding without restarting. MR Device performs a full restart. Rebuild for permissions, plugins, manifest changes and any unsynced assets baked into the APK.
+
+Only the sample paths are wired for native sync. Replacing the standalone behavior resets its internal state. Invalid syntax or a missing trigger method leaves the previous instance active. Runtime exceptions are not caught. The debug client executes trusted project code over loopback through ADB reverse on port 6088. Requests and responses use HMAC with fresh nonces. Traffic is unencrypted. Keep debug APKs private. Clearing editor project metadata rotates the shared key and requires reinstalling the debug build.
+
+## Run the checks
+
+Close the editor to free port 6088. Use the G variable above.
+
+```sh
+"$G" --headless --xr-mode off --editor --quit-after 45 sample/main.tscn
+"$G" --headless --xr-mode off --quit-after 5
+"$G" --headless --xr-mode off -s tests/live_test.gd
+"$G" --headless --xr-mode off -s tests/adb_test.gd
+tests/vr_launcher_test.sh
+tests/export_test.sh
+```
+
+The last check builds Android data ZIPs only. Run `tools/check-apk.sh` after a debug export to check the actual package. See the [release checklist](docs/release.md) for licensing and publication plans. No license has been granted for the original code yet.

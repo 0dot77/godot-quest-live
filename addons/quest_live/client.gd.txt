@@ -1,0 +1,76 @@
+extends Node
+
+var key: PackedByteArray
+var peer := StreamPeerTCP.new()
+var nonce := ""
+var buffer := ""
+var next := 0
+var last := ""
+var sent := false
+var rejected := ""
+
+func _ready() -> void:
+	key = FileAccess.get_file_as_bytes("res://quest_live.key")
+	set_process(OS.is_debug_build() and key.size() == 32)
+
+func sign_text(value: String) -> String:
+	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, key, value.to_utf8_buffer()).hex_encode()
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	peer.poll()
+	if now >= next:
+		peer.disconnect_from_host()
+		next = now + 1500
+		buffer = ""
+		nonce = Crypto.new().generate_random_bytes(24).hex_encode()
+		sent = false
+		peer.connect_to_host("127.0.0.1", 6088)
+	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		return
+	if not sent:
+		sent = true
+		var receipt := ("-" + rejected.sha256_text()) if rejected != "" else ("+" + last.sha256_text())
+		var request := nonce + receipt
+		peer.put_data((request + sign_text("request" + request) + "\n").to_utf8_buffer())
+	var size := peer.get_available_bytes()
+	if size > 0:
+		buffer += peer.get_string(mini(size, 131072))
+		if buffer.length() > 131072 or "\n" in buffer:
+			peer.disconnect_from_host()
+			next = now + 200
+			accept_packet(buffer.strip_edges())
+
+func accept_packet(packet: String) -> bool:
+	var body := packet.substr(64)
+	if body.length() > 130000 or packet.left(64) != sign_text(nonce + body):
+		return false
+	if rejected == body:
+		return false
+	if last == body:
+		rejected = ""
+		return true
+	var data = bytes_to_var(Marshalls.base64_to_raw(body))
+	if not data is Array or data.size() != 3 or not data[0] is Transform3D or not data[1] is Color or not data[2] is String:
+		return false
+	var lab := get_parent()
+	var cube := lab.get_node_or_null("Cube") as MeshInstance3D
+	if not cube or not cube.material_override is StandardMaterial3D:
+		return false
+	var previous = bytes_to_var(Marshalls.base64_to_raw(last)) if last != "" else null
+	if previous == null or previous[2] != data[2]:
+		rejected = body
+		var script := GDScript.new()
+		script.source_code = data[2]
+		if script.reload() != OK or script.get_instance_base_type() != &"RefCounted":
+			return false
+		var candidate = script.new()
+		if not candidate or not candidate.has_method("trigger_color"):
+			return false
+		lab.behavior = candidate
+	cube.transform = data[0]
+	if previous == null or previous[1] != data[1]:
+		cube.material_override.albedo_color = data[1]
+	rejected = ""
+	last = body
+	return true
