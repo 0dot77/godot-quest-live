@@ -26,11 +26,32 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 3. 실행 중에는 버튼을 다시 누르지 않는다. Cube의 위치·회전·크기와 Material Override의 Albedo 색을 바꾼다. [behavior.gd](sample/behavior.gd)의 trigger_color 본문을 수정하고 저장한 뒤 트리거를 누른다. 프레임과 입력 횟수가 이어지는지 본다. 도크의 ‘적용 확인’은 앱이 같은 버전의 데이터를 적용했다고 응답한 상태다. 화면과 트리거 반응도 확인한다.
 4. [Meta Environment Depth 설정](https://godotvr.github.io/godot_openxr_vendors/manual/meta/environment_depth.html)을 활성화하고 기기 공간 데이터 권한을 확인한다. Android에서 알파 블렌드가 지원되면 MR로 진입한다. 세션 시작 시 확장이 지원되고 깊이 제공이 시작되면 카메라에 가림 노드를 추가한다. 미지원 시 VR 또는 일반 MR로 유지한다. CPU 거리 조회나 별도 Depth 포팅은 포함하지 않는다.
 
+### 헤드셋 조작
+
+| 입력 | 동작 |
+|---|---|
+| 트리거 또는 검지·엄지 집기 | 큐브 색 변경 |
+| A / X | 지원 기기의 깊이 가림 전환 |
+| B | 오른쪽 컨트롤러 위치에 로컬 공간 앵커 추가 |
+| 오른쪽 스틱 누르기 | 25cm 안에 있는 가장 가까운 핀 제거 |
+| Y | 인식한 공간의 사물 분류 표시 전환 |
+| 왼쪽 스틱 누르기 | 지원 기기에서 시스템 공간 스캔 요청 |
+
+공간 데이터 권한을 허용해야 공간 기능이 켜진다. 핀 식별자는 앱 내부의 user://quest_live_pins.json에 저장한다. 방 영상은 에디터로 전송하지 않는다. 실제 손 입력, 앵커 복원, 공간 분류와 가림은 실기기 검증 전이다.
+
+### 다른 프로젝트에서 사용하기
+
+1. `tools/package-addon.sh`로 애드온 ZIP을 생성해 대상 프로젝트 루트에 풀고 플러그인을 활성화한다.
+2. 실행할 씬 루트의 `_ready()`에서 `preload("res://addons/quest_live/runtime/live.gd").attach(self)`를 한 번 호출한다.
+3. 에디터에서 씬 소유 Node3D들을 선택한 뒤 도크의 **선택한 3D 노드 동기화**를 누르고 저장한다. XR 추적 노드는 제외한다.
+4. 선택 사항으로 독립 RefCounted 인스턴스를 담는 behavior 변수와 문자열 메타데이터 quest_script(스크립트 경로), quest_method(필수 메서드명)를 지정한다. [통합 예시](docs/integration.md)를 참고한다.
+5. 인터넷 권한이 있는 Android 디버그 빌드를 설치하고 도크에서 패키지 ID를 맞춘다. 최초 설치 버튼은 번들 샘플 전용이다. 일반 프로젝트는 adb install 후 MR Device로 실행한다.
+
 ### 동기화 범위
 
-- 에디터에서 샘플이 열려 있을 때만 현재 Cube 속성과 저장된 독립 스크립트를 보낸다. 수신기는 Android 디버그 전용이다. 변경된 스크립트의 인스턴스 상태는 초기화된다. 문법 오류나 필수 메서드 누락 시 기존 동작을 유지한다. 실행 중 예외는 복구하지 않는다.
+- 현재 씬과 기기 씬의 경로가 일치할 때 quest_live 그룹의 로컬 변환, 표시 상태, 재질 색, 조명 색·세기, Label3D 텍스트와 지정한 스크립트를 갱신한다. 수신기는 Android 디버그 전용이다. quest_save()와 quest_restore(value)로 상태를 넘길 수 있다. 문법 오류나 필수 메서드 누락 시 기존 동작을 유지한다. 실행 중 예외는 복구하지 않는다.
 - 앱은 ADB reverse를 통해 로컬 6088 포트에 접속한다. 매 요청의 난수와 프로젝트별 공유 키로 양방향 HMAC을 확인한다. 전송은 암호화되지 않으며 디버그 APK에는 키가 들어 있으므로 배포하지 않는다. 에디터 프로젝트 메타데이터를 지우면 키가 바뀌어 재설치해야 한다.
-- 새 노드·리소스, 입력 설정, 다른 스크립트, 네이티브 플러그인, 권한 및 매니페스트 변경은 이 전송 대상에서 제외된다. 일반 내장형 APK에서는 다시 내보내 설치한다. 다른 프로젝트에 적용하려면 애드온과 함께 샘플의 수신기 로딩 및 전송 대상을 해당 씬에 맞게 수정한다.
+- 새 노드·리소스, 입력 설정, 다른 스크립트, 네이티브 플러그인, 권한 및 매니페스트 변경은 이 전송 대상에서 제외된다. 일반 내장형 APK에서는 다시 내보내 설치한다. 그룹 가입, 노드 이름과 경로, 스크립트 연결 변경 시에도 다시 설치한다.
 
 ## 검증
 
@@ -42,6 +63,8 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 "$G" --headless --xr-mode off --quit-after 5
 "$G" --headless --xr-mode off -s tests/live_test.gd
 "$G" --headless --xr-mode off -s tests/adb_test.gd
+"$G" --headless --xr-mode off -s tests/runtime_test.gd
+"$G" --headless --xr-mode off --max-fps 90 -s tests/iteration_test.gd
 tests/vr_launcher_test.sh
 tests/export_test.sh
 ```

@@ -1,0 +1,37 @@
+# Integrating Quest Live in a Godot 4.8 project
+
+Use a trusted project. The debug app can execute GDScript supplied by its editor. Keep the project key and debug package private. The USB connection uses authenticated loopback TCP, with no encryption.
+
+## Add the plugin
+
+1. Copy `addons/quest_live` to the project, enable Quest Live under Project Settings → Plugins and open the scene you will run. Copy the launcher and status script from `tools` for PippinVR. Set the Android package ID in the dock.
+2. Call the following from the running scene root once. Keep the runtime directory in the export. Close any other editor using TCP 6088.
+
+```gdscript
+func _ready() -> void:
+    preload("res://addons/quest_live/runtime/live.gd").attach(self)
+```
+
+3. Select scene-owned Node3D nodes, press **선택한 3D 노드 동기화** and save the scene. This adds the persistent group `quest_live`. Keep XR origins, tracked controllers and cameras outside it. The dock also has a removal button. Both actions support Undo.
+4. Export an Android debug APK with internet permission. Install it via ADB. The dock installation button is for the bundled sample package only. Run MR Device to start your installed app and restore USB forwarding. Open the matching scene in the editor. Port 6088 carries the live edits. The debugger and file server are optional.
+5. Edit local transform, visibility, StandardMaterial3D override albedo, Light3D color or energy, or Label3D text. The receiver changes only fields whose editor value changed. It duplicates the material on first update so other meshes retain their colors.
+
+## Reload a behavior
+
+Give an existing node a writable `behavior` property holding a RefCounted instance. Set two String metadata keys on that node in the scene. For example, `quest_script` can be `res://sample/behavior.gd` and `quest_method` can be `trigger_color`. Save this wiring before the initial export. The node may be the root or a descendant.
+
+```gdscript
+var behavior = preload("res://sample/behavior.gd").new()
+
+func color_for_hit(count: int) -> Color:
+    return behavior.trigger_color(count)
+```
+
+Save the behavior file to send a replacement. Use a zero-argument constructor and preserve the entry point signature. The previous instance can implement `quest_save()` and the replacement can implement `quest_restore(value)` for explicit state transfer. Keep these hooks and constructors free of external side effects. Parsing, entry point presence, argument count and node eligibility are checked before assignment. Runtime exceptions, incompatible types and side effects cannot be rolled back. Use trusted scripts only.
+
+## Rebuild and recovery
+
+- The scene path, node names, target groups, metadata and script dependencies must exist in the installed build. Adding or renaming nodes, changing membership, updating native libraries, or changing permissions requires another export. New scene topology is outside this protocol.
+- A snapshot is limited to 130,000 Base64 characters. A mismatch rejects the batch. Reopen the corresponding scene or rebuild if configuration has changed. The receipt time in the dock includes the next client poll. It does not measure display latency.
+- On cable reconnection use **앱 유지 · USB 재연결**. MR Device restarts the process. A regenerated project key or updated receiver needs one new debug install.
+- For release, use a non-debug export. Check that `quest_live.key` and `quest_live.client` are absent. Do not include the raw client text through custom non-resource filters.

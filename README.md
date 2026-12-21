@@ -1,4 +1,4 @@
-# Godot Quest Live
+# Godot Quest Live · 1.0.0-dev
 
 [한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
 
@@ -24,7 +24,20 @@ Follow the [USB Direct setup](docs/vr.md). Connect in PippinVR, close the ordina
 3. Keep the sample scene open. **MR Device restarts the installed app** and restores USB forwarding. During editing, leave it running. Move, rotate or scale Cube, change its material override albedo, or save a new body for [trigger_color](sample/behavior.gd) and press the trigger. Check that the frame and hit counts continue. The dock displays an acknowledgment when the client reports applying the current snapshot. Use A or X to toggle available depth occlusion.
 4. Use the dock reconnect button to restore USB forwarding without restarting. MR Device performs a full restart. Rebuild for permissions, plugins, manifest changes and any unsynced assets baked into the APK.
 
-Only the sample paths are wired for native sync. Replacing the standalone behavior resets its internal state. Invalid syntax or a missing trigger method leaves the previous instance active. Runtime exceptions are not caught. The debug client executes trusted project code over loopback through ADB reverse on port 6088. Requests and responses use HMAC with fresh nonces. Traffic is unencrypted. Keep debug APKs private. Clearing editor project metadata rotates the shared key and requires reinstalling the debug build.
+[Use Quest Live in your own project](docs/integration.md). The dock can opt scene-owned nodes into the quest_live group. State transfer is opt-in through quest_save and quest_restore. Invalid syntax or a missing trigger method leaves the previous instance active. Runtime exceptions are not caught. The debug client executes trusted project code over loopback through ADB reverse on port 6088. Requests and responses use HMAC with fresh nonces. Traffic is unencrypted. Keep debug APKs private. Clearing editor project metadata rotates the shared key and requires reinstalling the debug build.
+
+### Sample controls on Quest
+
+| Input | Action |
+|---|---|
+| Trigger or thumb/index pinch | Change the cube color |
+| A / X | Toggle available environment depth |
+| B | Place a local pin at the tracked right controller |
+| Right stick click | Remove the nearest tracked pin within 25 cm |
+| Y | Toggle semantic room labels |
+| Left stick click | Request a system room scan when supported |
+
+Room and anchor operations need spatial permission. Pin identifiers stay in the app data directory. No room imagery is sent to the editor. These interactions require headset validation. Known blocker for stable 1.0: automatic Mac preview exit still stalls in Monado when tested without a headset.
 
 ## Run the checks
 
@@ -35,6 +48,8 @@ Close the editor to free port 6088. Use the G variable above.
 "$G" --headless --xr-mode off --quit-after 5
 "$G" --headless --xr-mode off -s tests/live_test.gd
 "$G" --headless --xr-mode off -s tests/adb_test.gd
+"$G" --headless --xr-mode off -s tests/runtime_test.gd
+"$G" --headless --xr-mode off --max-fps 90 -s tests/iteration_test.gd
 tests/vr_launcher_test.sh
 tests/export_test.sh
 ```

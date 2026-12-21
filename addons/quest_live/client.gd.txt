@@ -1,5 +1,6 @@
 extends Node
 
+var port := 6088
 var key: PackedByteArray
 var peer := StreamPeerTCP.new()
 var nonce := ""
@@ -25,7 +26,7 @@ func _process(_delta: float) -> void:
 		buffer = ""
 		nonce = Crypto.new().generate_random_bytes(24).hex_encode()
 		sent = false
-		peer.connect_to_host("127.0.0.1", 6088)
+		peer.connect_to_host("127.0.0.1", port)
 	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return
 	if not sent:
@@ -45,32 +46,84 @@ func accept_packet(packet: String) -> bool:
 	var body := packet.substr(64)
 	if body.length() > 130000 or packet.left(64) != sign_text(nonce + body):
 		return false
-	if rejected == body:
-		return false
+	if body == "=":
+		return not last.is_empty()
 	if last == body:
 		rejected = ""
 		return true
+	if rejected == body:
+		return false
+	rejected = body
 	var data = bytes_to_var(Marshalls.base64_to_raw(body))
-	if not data is Array or data.size() != 3 or not data[0] is Transform3D or not data[1] is Color or not data[2] is String:
+	var root := get_parent()
+	if not data is Array or data.size() != 3 or data[0] != root.scene_file_path or not data[1] is Dictionary or not data[2] is Dictionary:
 		return false
-	var lab := get_parent()
-	var cube := lab.get_node_or_null("Cube") as MeshInstance3D
-	if not cube or not cube.material_override is StandardMaterial3D:
-		return false
-	var previous = bytes_to_var(Marshalls.base64_to_raw(last)) if last != "" else null
-	if previous == null or previous[2] != data[2]:
-		rejected = body
+	var previous = bytes_to_var(Marshalls.base64_to_raw(last)) if last != "" else ["", {}, {}]
+	var staged := {}
+	for path in data[2]:
+		var target := _target(root, path)
+		var entry = data[2][path]
+		if not target or not entry is Array or entry.size() != 2 or not entry[1] is String:
+			return false
+		if not target.has_meta("quest_script") or target.get_meta("quest_script") != entry[0] or not "behavior" in target:
+			return false
+		if previous[2].get(path) == entry:
+			continue
 		var script := GDScript.new()
-		script.source_code = data[2]
-		if script.reload() != OK or script.get_instance_base_type() != &"RefCounted":
+		script.source_code = entry[1]
+		if script.reload() != OK or script.get_instance_base_type() != &"RefCounted" or script.is_tool():
 			return false
+		var required := StringName(target.get_meta("quest_method", ""))
 		var candidate = script.new()
-		if not candidate or not candidate.has_method("trigger_color"):
+		if not candidate or required == &"" or not candidate.has_method(required):
 			return false
-		lab.behavior = candidate
-	cube.transform = data[0]
-	if previous == null or previous[1] != data[1]:
-		cube.material_override.albedo_color = data[1]
+		if target.behavior and target.behavior.has_method(required) and candidate.get_method_argument_count(required) != target.behavior.get_method_argument_count(required):
+			return false
+		staged[target] = candidate
+	for path in data[1]:
+		var target := _target(root, path)
+		var props = data[1][path]
+		if not target is Node3D or not target.is_in_group("quest_live") or not props is Dictionary:
+			return false
+		if not props.get("transform") is Transform3D or not props.get("visible") is bool:
+			return false
+		if "color" in props and (not target is GeometryInstance3D or not target.material_override is StandardMaterial3D or not props.color is Color):
+			return false
+		if "light" in props and (not target is Light3D or not props.light is Color or not props.get("energy") is float):
+			return false
+		if "text" in props and (not target is Label3D or not props.text is String):
+			return false
+	# Commit only after all target paths and all replacement scripts pass validation.
+	for target in staged:
+		var old = target.behavior
+		var candidate = staged[target]
+		if old and old.has_method("quest_save") and candidate.has_method("quest_restore"):
+			candidate.quest_restore(old.quest_save())
+		target.behavior = candidate
+	for path in data[1]:
+		var target := _target(root, path)
+		var props: Dictionary = data[1][path]
+		var before: Dictionary = previous[1].get(path, {})
+		if before.get("transform") != props.transform:
+			target.transform = props.transform
+		if before.get("visible") != props.visible:
+			target.visible = props.visible
+		if "color" in props and before.get("color") != props.color:
+			if not before.has("color"):
+				target.material_override = target.material_override.duplicate()
+			target.material_override.albedo_color = props.color
+		if "light" in props:
+			if before.get("light") != props.light:
+				target.light_color = props.light
+			if before.get("energy") != props.energy:
+				target.light_energy = props.energy
+		if "text" in props and before.get("text") != props.text:
+			target.text = props.text
 	rejected = ""
 	last = body
 	return true
+
+func _target(root: Node, path: Variant) -> Node:
+	if not path is String or path.is_empty() or path.begins_with("/") or ":" in path or ".." in path.split("/"):
+		return null
+	return root.get_node_or_null(NodePath(path))

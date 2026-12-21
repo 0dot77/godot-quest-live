@@ -14,6 +14,8 @@ height = 0.07
 
 [node name="Lab" type="Node3D"]
 script = ExtResource("1")
+metadata/quest_script = "res://sample/behavior.gd"
+metadata/quest_method = "trigger_color"
 
 [node name="Origin" type="XROrigin3D" parent="."]
 
@@ -33,13 +35,13 @@ tracker = &"right_hand"
 [node name="Marker" type="MeshInstance3D" parent="Origin/Right"]
 mesh = SubResource("Hand")
 
-[node name="Cube" type="MeshInstance3D" parent="."]
+[node name="Cube" type="MeshInstance3D" parent="." groups=["quest_live"]]
 position = Vector3(0, 1.4, -1.6)
 rotation = Vector3(0.2, 0.45, 0)
 material_override = SubResource("Mint")
 mesh = SubResource("Box")
 
-[node name="Light" type="DirectionalLight3D" parent="."]
+[node name="Light" type="DirectionalLight3D" parent="." groups=["quest_live"]]
 rotation = Vector3(-0.55, 0.6, 0)
 
 [node name="Counter" type="Label3D" parent="."]

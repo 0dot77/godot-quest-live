@@ -15,3 +15,16 @@ No headset latency, tracking, occlusion or frame-time measurements are available
 | — | — | — | — | — | — | — | — | — | — |
 
 Measure 10 warm launches separately from first setup. Record 20 transform edits and 20 function saves, checking frame continuity and the next trigger color. Report headset prompts, stereo, 6DoF, both controllers, sleep recovery and USB reconnection. Compare both eyes with the cube in front of and behind a desk, including motion and permission denial. Keep targets in [PLAN.md](../PLAN.md) separate from results.
+
+## 1.0.0-dev local checks
+
+Godot 4.8 headless at a 90 fps cap, loopback TCP, independent scene and receiver updates. The test times publishing an already prepared snapshot through application in the client. It excludes editor polling, USB, rendering and the return receipt.
+
+| Edit | Repetitions | Median | Maximum |
+|---|---:|---:|---:|
+| Cube position | 20 | 200 ms | 201 ms |
+| Behavior replacement | 20 | 200 ms | 203 ms |
+
+All 40 edits kept the same origin and camera instances. The frame counter advanced and all 20 trigger outcomes matched. The running editor also served the receiver extracted from the signed APK on macOS. The standalone addon passed a fresh project import, live editing, runtime and mock ADB checks without Vendors installed.
+
+The native APK declares hand tracking, local anchor and scene permissions. The desktop test created the Vendors managers and exercised pinch hysteresis with synthetic distances. No hardware results are implied. A repeated Mac runtime test reached FOCUSED but timed out after 15 seconds during shutdown with XR_ERROR_SESSION_NOT_STOPPING. The same issue reproduced with synchronous queue submission and compute disabled.
