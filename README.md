@@ -2,7 +2,7 @@
 
 [한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
 
-An experimental Godot 4.8 editor plugin for iterating on Quest from a Mac. The goal is to keep the headset on and the XR session running while editing a scene and its code. **No headset run has been verified yet.** The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
+An experimental Godot 4.8 editor plugin for iterating on Quest from a Mac. The goal is to keep the headset on and the XR session running while editing a scene and its code. **Quest 3 acknowledged 40/40 native USB edits in one app process.** See the [hardware results](docs/compatibility.md) for scope and remaining visual checks. The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
 
 ## Start locally
 
@@ -19,7 +19,7 @@ Follow the [USB Direct setup](docs/vr.md). Connect in PippinVR, close the ordina
 
 ### MR Device on Quest
 
-1. Follow [Android setup](docs/adb.md). Install the Android build template, configure the SDK, Java and debug signing, and install a compatible [OpenXR Vendors release](https://github.com/GodotVR/godot_openxr_vendors/releases). Configure Meta XR and passthrough in the Quest preset and project. Enable [Environment Depth](https://godotvr.github.io/godot_openxr_vendors/manual/meta/environment_depth.html) and check spatial data permissions for occlusion. The sample tries alpha blending and starts depth on supported Android XR sessions. CPU depth queries are outside this prototype.
+1. Follow [Android setup](docs/adb.md). Install the Android build template, configure the SDK, Java and debug signing, and install a compatible [OpenXR Vendors release](https://github.com/GodotVR/godot_openxr_vendors/releases). Configure Meta XR and passthrough in the Quest preset and project. Enable [Environment Depth](https://godotvr.github.io/godot_openxr_vendors/manual/meta/environment_depth.html) and check spatial data permissions for occlusion. The sample starts with depth occlusion off. On focus it places the cube 85 cm in front of the headset, then leaves it in place until recentered. CPU depth queries are outside this prototype.
 2. Create the build directory with `mkdir -p build`. Export the Quest **debug** APK and install it once with `adb install -r build/quest.apk`. Use the same package ID in the dock and export preset. The sample sync does not require remote filesystem or debugger flags.
 3. Keep the sample scene open. **MR Device restarts the installed app** and restores USB forwarding. During editing, leave it running. Move, rotate or scale Cube, change its material override albedo, or save a new body for [trigger_color](sample/behavior.gd) and press the trigger. Check that the frame and hit counts continue. The dock displays an acknowledgment when the client reports applying the current snapshot. Use A or X to toggle available depth occlusion.
 4. Use the dock reconnect button to restore USB forwarding without restarting. MR Device performs a full restart. Rebuild for permissions, plugins, manifest changes and any unsynced assets baked into the APK.
@@ -30,7 +30,8 @@ Follow the [USB Direct setup](docs/vr.md). Connect in PippinVR, close the ordina
 
 | Input | Action |
 |---|---|
-| Trigger or thumb/index pinch | Change the cube color |
+| Grip or left thumb/index pinch | Bring the cube and counter back into view |
+| Trigger or right thumb/index pinch | Change the cube color |
 | A / X | Toggle available environment depth |
 | B | Place a local pin at the tracked right controller |
 | Right stick click | Remove the nearest tracked pin within 25 cm |

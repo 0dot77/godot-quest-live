@@ -8,6 +8,8 @@ var mode := "Desktop"
 var sync: Node
 const SCENE_PERMISSION := "com.oculus.permission.USE_SCENE"
 var requested := false
+var depth_enabled := false
+var place_after_frames := 0
 var spatial := preload("res://sample/spatial.gd").new()
 const Hands = preload("res://addons/quest_live/runtime/hands.gd")
 
@@ -19,15 +21,38 @@ func _ready() -> void:
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		mode = "VR"
+		# Only the sample content moves. Tracking and physical anchors stay in XR space.
+		$Origin.top_level = true
+		$Counter.pixel_size = 0.0005
+		$Counter.position = $Cube.position + Vector3.UP * 0.20
+		$Cube.mesh = $Cube.mesh.duplicate()
+		$Cube.mesh.size = Vector3.ONE * 0.20
+		$Cube.material_override.emission_enabled = true
+		$Cube.material_override.emission = Color("086460")
+		xr.session_focussed.connect(_queue_placement)
+		xr.pose_recentered.connect(_queue_placement)
+		_queue_placement()
 		var hands := Hands.new()
 		$Origin.add_child(hands)
-		hands.pinched.connect(func(_side): _pressed(&"trigger_click"))
+		hands.pinched.connect(_pinch)
 		if OS.has_feature("android"):
 			spatial.setup($Origin)
 			get_tree().on_request_permissions_result.connect(_permission_result)
 			xr.session_begun.connect(_begin_mr.bind(xr))
 			xr.session_stopping.connect(_stop_depth)
 	sync = preload("res://addons/quest_live/runtime/live.gd").attach(self)
+
+func _queue_placement() -> void:
+	place_after_frames = 5
+
+func _place_in_front() -> void:
+	var view: Transform3D = $Origin/Camera.global_transform.orthonormalized()
+	var target := view * Vector3(0, -0.04, -0.85)
+	global_transform = Transform3D(view.basis, target - view.basis * $Cube.position)
+	print("QuestLive: placed in view=", $Origin/Camera.is_position_in_frustum($Cube.global_position), " mode=", mode)
+
+func _pinch(side: int) -> void:
+	_pressed(&"grip_click" if side == 0 else &"trigger_click")
 
 func _begin_mr(xr: OpenXRInterface) -> void:
 	if XRInterface.XR_ENV_BLEND_MODE_ALPHA_BLEND not in xr.get_supported_environment_blend_modes():
@@ -50,7 +75,7 @@ func _permission_result(permission: String, granted: bool) -> void:
 
 func _start_depth() -> void:
 	spatial.begin()
-	if depth and depth.is_environment_depth_supported() and not depth.is_environment_depth_started():
+	if depth_enabled and depth and depth.is_environment_depth_supported() and not depth.is_environment_depth_started():
 		depth.start_environment_depth()
 		if depth.is_environment_depth_started():
 			if not $Origin/Camera.has_node("Depth"):
@@ -73,12 +98,16 @@ func _exit_tree() -> void:
 
 func _pressed(button: StringName, hand: XRController3D = null) -> void:
 	spatial.action(button, hand)
-	if button == &"ax_button" and depth:
+	if button == &"grip_click":
+		_place_in_front()
+	elif button == &"ax_button" and depth:
 		if mode == "MR + Depth":
+			depth_enabled = false
 			depth.stop_environment_depth()
 			$Origin/Camera/Depth.visible = false
 			mode = "MR"
 		elif mode == "MR" and SCENE_PERMISSION in OS.get_granted_permissions():
+			depth_enabled = true
 			_start_depth()
 	elif button == &"trigger_click":
 		presses += 1
@@ -90,4 +119,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	frames += 1
+	if place_after_frames > 0:
+		place_after_frames -= 1
+		if place_after_frames == 0:
+			_place_in_front()
 	$Counter.text = "%s   /   %d   /   hits %d   /   %d fps\n%s" % [mode, frames, presses, Engine.get_frames_per_second(), spatial.status]

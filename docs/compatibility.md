@@ -8,7 +8,22 @@
 | Same | Same | None | PippinVR 1.2.0 | Monado 21.0.0 reached FOCUSED on Vulkan Mobile. Touch bindings accepted after removing grip_surface. Shutdown hung during compositor teardown. |
 | Same | Same | None | Android | Temurin 17, API 36, Build Tools 36.1.0, Vendors 5.2.1. Debug APK signature, libraries, manifest, key and client verified. CLI logged a shutdown_adb_on_exit error after export. |
 
-No headset latency, tracking, occlusion or frame-time measurements are available. Record one row per combination. Use a dash for missing observations.
+## Quest 3 native USB test · 2026-12-22
+
+Quest 3, Android 14 build 53145330037100520, Godot 4.8 stable, Vendors 5.2.1, project 5de733d. One signed debug APK install. Android MAIN/LAUNCHER reported 837 ms to launch. OpenXR reported 4.50 s to first frame on first run with the permission workflow. The app reached FOCUSED, created the passthrough layer and started the Meta depth provider after permission approval. Depth initially reported no frame available. Runtime samples settled near 72 fps.
+
+An instrumented local relay temporarily served signed snapshots over ADB reverse to the installed receiver. Each timing starts at send and ends at the next authenticated matching digest receipt. It includes the 200 ms client polling interval and excludes editor preparation and visual presentation. The process ID stayed the same. The original editor snapshot was acknowledged again after all edits and forwarding was restored to the editor.
+
+| Edit | Positive receipts | Median | Maximum |
+|---|---:|---:|---:|
+| Cube position | 20/20 | 236 ms | 237 ms |
+| Trigger function | 20/20 | 235.5 ms | 236 ms |
+
+Actual stereo, trigger output, hand tracking, pin persistence and occlusion still need visual checks. This run used the native Quest app. PippinVR USB Direct remains unverified on hardware.
+
+## Recording future runs
+
+ Record one row per combination. Use a dash for missing observations.
 
 | Mac / OS | Godot / renderer | Quest / OS | Runtime / Vendors version | F5, F6 or native | First interaction median / max ms | Transform / script median / max ms | Restarts without install | Depth off / on ms per frame | Notes |
 |---|---|---|---|---|---|---|---|---|---|
@@ -28,3 +43,5 @@ Godot 4.8 headless at a 90 fps cap, loopback TCP, independent scene and receiver
 All 40 edits kept the same origin and camera instances. The frame counter advanced and all 20 trigger outcomes matched. The running editor also served the receiver extracted from the signed APK on macOS. The standalone addon passed a fresh project import, live editing, runtime and mock ADB checks without Vendors installed.
 
 The native APK declares hand tracking, local anchor and scene permissions. The desktop test created the Vendors managers and exercised pinch hysteresis with synthetic distances. No hardware results are implied. A repeated Mac runtime test reached FOCUSED but timed out after 15 seconds during shutdown with XR_ERROR_SESSION_NOT_STOPPING. The same issue reproduced with synchronous queue submission and compute disabled.
+
+The tester confirmed the cube was visible after gaze-relative placement with depth off and confirmed that live edits appeared. Continuous dragging still showed discrete jumps.

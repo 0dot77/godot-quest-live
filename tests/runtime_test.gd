@@ -71,6 +71,20 @@ func run() -> void:
 	check(not packet(client, data), "Unapproved target rejected")
 	var lab := Lab.instantiate()
 	root.add_child(lab)
+	var origin := lab.get_node("Origin") as XROrigin3D
+	origin.top_level = true
+	var camera := origin.get_node("Camera") as XRCamera3D
+	var cube := lab.get_node("Cube") as MeshInstance3D
+	var local_pose := cube.transform
+	for yaw in [0.0, 1.5, -2.9]:
+		camera.transform = Transform3D(Basis.from_euler(Vector3(-0.3, yaw, 0.1)), Vector3(2, 1.05, -3))
+		var pose := camera.global_transform
+		lab._pinch(0)
+		check(camera.global_transform.is_equal_approx(pose), "Placement preserves tracking")
+		check(camera.to_local(cube.global_position).is_equal_approx(Vector3(0, -0.04, -0.85)), "Cube centered at varied head poses")
+		check(cube.transform.is_equal_approx(local_pose), "Preserve editor transform")
+	lab._pinch(1)
+	check(lab.presses == 1, "Right pinch changes color")
 	var runner = script.new()
 	lab.add_child(runner)
 	runner.key = client.key

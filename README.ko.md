@@ -24,13 +24,14 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 1. [Android 준비와 최초 설치](docs/adb.md)를 진행한다. 제공한 Quest 프리셋은 Gradle, arm64, OpenXR, 인터넷 권한과 패키지 ID를 지정한 출발점이다. Godot의 Android 빌드 템플릿과 호환되는 OpenXR Vendors 플러그인을 별도 설치하고 Meta 및 패스스루 옵션과 권한을 구성한다. 디버그 APK를 내보내기 전에 build 폴더를 만든다. 샘플 동기화만 쓸 때는 원격 파일 시스템과 원격 디버그 인자를 생략할 수 있다.
 2. Quest Live 도크에서 패키지 ID가 설치한 앱과 같은지 확인하고 ADB 연결 확인을 누른다. 샘플을 열고 MR Device를 누르면 USB 포트 전달을 복구하고 앱을 **재시작**한다. USB Direct와 ADB는 각각 따로 시험한다.
 3. 실행 중에는 버튼을 다시 누르지 않는다. Cube의 위치·회전·크기와 Material Override의 Albedo 색을 바꾼다. [behavior.gd](sample/behavior.gd)의 trigger_color 본문을 수정하고 저장한 뒤 트리거를 누른다. 프레임과 입력 횟수가 이어지는지 본다. 도크의 ‘적용 확인’은 앱이 같은 버전의 데이터를 적용했다고 응답한 상태다. 화면과 트리거 반응도 확인한다.
-4. [Meta Environment Depth 설정](https://godotvr.github.io/godot_openxr_vendors/manual/meta/environment_depth.html)을 활성화하고 기기 공간 데이터 권한을 확인한다. Android에서 알파 블렌드가 지원되면 MR로 진입한다. 세션 시작 시 확장이 지원되고 깊이 제공이 시작되면 카메라에 가림 노드를 추가한다. 미지원 시 VR 또는 일반 MR로 유지한다. CPU 거리 조회나 별도 Depth 포팅은 포함하지 않는다.
+4. [Meta Environment Depth 설정](https://godotvr.github.io/godot_openxr_vendors/manual/meta/environment_depth.html)을 활성화하고 기기 공간 데이터 권한을 확인한다. Android에서 알파 블렌드가 지원되면 MR로 진입한다. 기본값은 깊이 가림 꺼짐이다. 앱에 포커스가 돌아올 때 큐브가 시선 앞 85cm에 배치되고 이후 그 자리에 고정된다. 미지원 시 VR 또는 일반 MR로 유지한다. CPU 거리 조회나 별도 Depth 포팅은 포함하지 않는다.
 
 ### 헤드셋 조작
 
 | 입력 | 동작 |
 |---|---|
-| 트리거 또는 검지·엄지 집기 | 큐브 색 변경 |
+| 그립 또는 왼손 검지·엄지 집기 | 큐브와 숫자를 다시 정면에 배치 |
+| 트리거 또는 오른손 검지·엄지 집기 | 큐브 색 변경 |
 | A / X | 지원 기기의 깊이 가림 전환 |
 | B | 오른쪽 컨트롤러 위치에 로컬 공간 앵커 추가 |
 | 오른쪽 스틱 누르기 | 25cm 안에 있는 가장 가까운 핀 제거 |
@@ -71,7 +72,9 @@ tests/export_test.sh
 
 Godot 4.8 stable에서 에디터 로드, 샘플 실행, 로컬 TCP 속성·함수 교체, 잘못된 서명 및 인터페이스 거부, 모의 ADB와 런타임 환경, Android 디버그·릴리스 데이터 ZIP 분리 검사를 통과했다. live_test.gd 뒤에 `-- --invalid-source`를 추가하면 의도한 파싱 오류가 출력되고 기존 인스턴스가 보존되는지도 검사한다.
 
-**실기기 미검증** · PippinVR 1.2.0에서 헤드셋 없이 Monado 세션이 FOCUSED에 도달했다. 자동 종료 시 Monado가 멈춰 테스트 프로세스를 종료했다. Android 디버그 APK 빌드와 서명, 매니페스트, 수신기 검사를 통과했다.
+**Quest 3 네이티브 실측** · 한 번 설치한 앱에서 위치와 함수 변경 40건 전부 적용 응답을 받았다. [측정 조건과 한계](docs/compatibility.md)를 참고한다.
+
+**Mac USB Direct 실기기 미검증** · PippinVR 1.2.0에서 헤드셋 없이 Monado 세션이 FOCUSED에 도달했다. 자동 종료 시 Monado가 멈춰 테스트 프로세스를 종료했다. Android 디버그 APK 빌드와 서명, 매니페스트, 수신기 검사를 통과했다.
 
 - [ ] F5와 F6에서 양안 영상, 머리 6DoF, 양손 트리거 및 실제 런타임 확인
 - [ ] 각 경로 10회 재실행, USB 재연결, 절전 복귀, 재승인과 재설치 횟수 기록
