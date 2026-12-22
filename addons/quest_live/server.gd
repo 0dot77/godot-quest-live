@@ -97,6 +97,9 @@ func poll() -> void:
 		peer = server.take_connection()
 		peer.set_no_delay(true)
 		connections += 1
+		capable = false
+		offset = 0
+		inflight = ""
 		buffer = ""
 		pending_nonce = ""
 		deadline = now + 1500
@@ -118,14 +121,17 @@ func poll() -> void:
 			return
 		buffer = ""
 		pending_nonce = request.left(48)
-		confirmed = request.right(64) if request[48] == "+" else ""
-		failed = request.right(64) if request[48] == "-" else ""
+		_receipt(request[48], request.right(64))
+		confirmed = request.right(64) if request[48] in ["+", "Y"] else ""
+		failed = request.right(64) if request[48] in ["-", "N"] else ""
 		if confirmed == body.sha256_text() and applied_ms < 0:
 			applied_ms = now - changed_at
 		reply_by = now + 250
 	# Hold one authenticated request until the scene changes or a heartbeat is due.
 	var payload := body
-	if body.is_empty() or body.length() > 130000 or confirmed == body.sha256_text():
+	if capable and not bundle.is_empty():
+		payload = _chunk()
+	elif body.is_empty() or body.length() > 130000 or confirmed == body.sha256_text():
 		if now < reply_by:
 			return
 		payload = "="
@@ -136,3 +142,53 @@ func poll() -> void:
 	pending_nonce = ""
 	last_served = now
 	deadline = now + 1500
+
+# A signed stop-and-wait transfer shares the live connection. Each chunk
+# fits the existing packet limit. A new save supersedes any partial upload.
+const CHUNK := 90000
+var bundle := PackedByteArray()
+var revision := ""
+var offset := 0
+var inflight := ""
+var reload_status := ""
+var dependencies := {}
+var capable := false
+
+func send_scene(path: String) -> void:
+	bundle.clear()
+	revision = ""
+	inflight = ""
+	var packer := preload("bundle.gd").new()
+	var bytes := packer.build(path)
+	if bytes.is_empty() or bytes.size() > 32 * 1024 * 1024:
+		reload_status = packer.error if packer.error else "Compressed scene exceeds 32 MiB"
+		return
+	dependencies = packer.paths
+	bundle = bytes
+	revision = Crypto.new().generate_random_bytes(32).hex_encode()
+	offset = 0
+	inflight = ""
+	reload_status = "queued"
+
+func _receipt(kind: String, digest: String) -> void:
+	capable = kind in ["Y", "N", "C", "D", "E"]
+	if not capable or revision.is_empty():
+		return
+	if digest == revision and kind in ["D", "E"]:
+		reload_status = "applied" if kind == "D" else "rejected"
+		bundle.clear()
+		inflight = ""
+		return
+	if kind == "C" and digest == inflight:
+		offset += CHUNK
+		inflight = ""
+	elif not inflight.is_empty():
+		offset = 0
+		inflight = ""
+
+func _chunk() -> String:
+	var end := mini(offset + CHUNK, bundle.size())
+	var payload := "!%s:%d:%d:" % [revision, offset, bundle.size()] + Marshalls.raw_to_base64(bundle.slice(offset, end))
+	inflight = payload.sha256_text()
+	reload_status = "%d%%" % int(100.0 * end / bundle.size())
+	return payload

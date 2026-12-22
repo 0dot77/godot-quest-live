@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.2
+
+- Reload a saved scene manually or on save, with signed chunked transfers for new nodes, imported models, textures and materials.
+- Preserve the running process and connection. Restore selected root state via hooks. Install a new debug receiver once when upgrading.
+- Keep ordinary motion and behavior edits on the existing low-latency path.
+
 ## 0.9.0-beta.1 · release candidate
 
 First packaged beta for Godot 4.8, tested on Apple Silicon and Quest 3.

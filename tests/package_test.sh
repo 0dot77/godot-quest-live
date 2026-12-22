@@ -29,9 +29,13 @@ cd "$source_root"
 cp -R project.godot export_presets.cfg sample tests openxr_action_map.tres "$work/"
 cd "$work"
 check --import
+export QUEST_FIXTURE_DIR="$(pwd -P)"
+check -s tests/generate_model.gd
+check --import
 check --editor --quit-after 40 sample/main.tscn
-for suite in live adb runtime iteration; do
+for suite in live adb runtime iteration reload; do
     check --max-fps 90 -s "tests/${suite}_test.gd"
 done
+tests/editor_reload_test.sh
 tests/export_test.sh
 echo "Packaged addon PASS"

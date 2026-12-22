@@ -23,12 +23,13 @@ func _ready() -> void:
 		mode = "VR"
 		# Only the sample content moves. Tracking and physical anchors stay in XR space.
 		$Origin.top_level = true
-		$Counter.pixel_size = 0.0005
-		$Counter.position = $Cube.position + Vector3.UP * 0.20
-		$Cube.mesh = $Cube.mesh.duplicate()
-		$Cube.mesh.size = Vector3.ONE * 0.20
-		$Cube.material_override.emission_enabled = true
-		$Cube.material_override.emission = Color("086460")
+		if has_node("Counter"):
+			$Counter.pixel_size = 0.0005
+			if has_node("Cube"):
+				$Counter.position = $Cube.position + Vector3.UP * 0.20
+		if get_node_or_null("Cube") is MeshInstance3D and $Cube.material_override is StandardMaterial3D:
+			$Cube.material_override.emission_enabled = true
+			$Cube.material_override.emission = Color("086460")
 		xr.session_focussed.connect(_queue_placement)
 		xr.pose_recentered.connect(_queue_placement)
 		_queue_placement()
@@ -46,6 +47,8 @@ func _queue_placement() -> void:
 	place_after_frames = 5
 
 func _place_in_front() -> void:
+	if not get_node_or_null("Cube") is Node3D:
+		return
 	var view: Transform3D = $Origin/Camera.global_transform.orthonormalized()
 	var target := view * Vector3(0, -0.04, -0.85)
 	global_transform = Transform3D(view.basis, target - view.basis * $Cube.position)
@@ -111,7 +114,8 @@ func _pressed(button: StringName, hand: XRController3D = null) -> void:
 			_start_depth()
 	elif button == &"trigger_click":
 		presses += 1
-		$Cube.material_override.albedo_color = behavior.trigger_color(presses)
+		if get_node_or_null("Cube") is MeshInstance3D and $Cube.material_override is StandardMaterial3D:
+			$Cube.material_override.albedo_color = behavior.trigger_color(presses)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
@@ -123,4 +127,17 @@ func _process(_delta: float) -> void:
 		place_after_frames -= 1
 		if place_after_frames == 0:
 			_place_in_front()
-	$Counter.text = "%s   /   %d   /   hits %d   /   %d fps\n%s" % [mode, frames, presses, Engine.get_frames_per_second(), spatial.status]
+	if has_node("Counter"):
+		$Counter.text = "%s   /   %d   /   hits %d   /   %d fps\n%s" % [mode, frames, presses, Engine.get_frames_per_second(), spatial.status]
+
+func quest_save() -> Dictionary:
+	return {"frames": frames, "presses": presses, "pose": transform, "depth": depth_enabled}
+
+func quest_restore(saved: Dictionary) -> void:
+	frames = saved.frames
+	presses = saved.presses
+	transform = saved.pose
+	place_after_frames = 0
+	depth_enabled = saved.depth
+	if mode != "Desktop" and SCENE_PERMISSION in OS.get_granted_permissions():
+		_begin_mr(XRServer.find_interface("OpenXR") as OpenXRInterface)

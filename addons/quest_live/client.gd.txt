@@ -11,6 +11,8 @@ var sent := false
 var rejected := ""
 
 func _ready() -> void:
+	if not key.is_empty():
+		return
 	key = FileAccess.get_file_as_bytes("res://quest_live.key")
 	set_process(OS.is_debug_build() and key.size() == 32)
 
@@ -43,6 +45,8 @@ func _animate(delta: float) -> void:
 			target.transform = step[0].interpolate_with(step[1], step[2] / BLEND_TIME)
 
 func _process(delta: float) -> void:
+	if switching:
+		return
 	_animate(delta)
 	var now := Time.get_ticks_msec()
 	peer.poll()
@@ -66,10 +70,15 @@ func _process(delta: float) -> void:
 			accept_packet(buffer.strip_edges())
 			buffer = ""
 			sent = false
+			if switching:
+				return
 	if not sent:
 		peer.set_no_delay(true)
 		nonce = Crypto.new().generate_random_bytes(24).hex_encode()
-		var receipt := ("-" + rejected.sha256_text()) if rejected != "" else ("+" + last.sha256_text())
+		var receipt := ("N" + rejected.sha256_text()) if rejected != "" else ("Y" + last.sha256_text())
+		if not transfer_receipt.is_empty():
+			receipt = transfer_receipt
+			transfer_receipt = ""
 		var request := nonce + receipt
 		sent = true
 		next = now + 1500
@@ -79,6 +88,8 @@ func accept_packet(packet: String) -> bool:
 	var body := packet.substr(64)
 	if body.length() > 130000 or packet.left(64) != sign_text(nonce + body):
 		return false
+	if body.begins_with("!"):
+		return _receive_scene(body)
 	if body == "=":
 		return not last.is_empty()
 	if last == body:
@@ -160,3 +171,119 @@ func _target(root: Node, path: Variant) -> Node:
 	if not path is String or path.is_empty() or path.begins_with("/") or ":" in path or ".." in path.split("/"):
 		return null
 	return root.get_node_or_null(NodePath(path))
+
+const MAX_SCENE := 32 * 1024 * 1024
+var incoming := PackedByteArray()
+var revision := ""
+var transfer_receipt := ""
+var applied_revision := ""
+var switching := false
+
+func _receive_scene(payload: String) -> bool:
+	var parts := payload.substr(1).split(":", true, 3)
+	if parts.size() != 4 or parts[0].length() != 64 or not parts[0].is_valid_hex_number():
+		return false
+	var id := parts[0]
+	if id == applied_revision:
+		transfer_receipt = "D" + id
+		return true
+	transfer_receipt = "E" + id
+	var offset := parts[1].to_int()
+	var size := parts[2].to_int()
+	if offset == 0:
+		incoming.clear()
+		revision = id
+	if id != revision or offset != incoming.size() or size <= offset or size > MAX_SCENE:
+		return false
+	var chunk := Marshalls.base64_to_raw(parts[3])
+	if chunk.size() != mini(90000, size - offset):
+		return false
+	incoming.append_array(chunk)
+	if incoming.size() < size:
+		transfer_receipt = "C" + payload.sha256_text()
+		return true
+	var raw := incoming.decompress_dynamic(MAX_SCENE + 65536, FileAccess.COMPRESSION_DEFLATE)
+	incoming.clear()
+	if raw.is_empty() or not _replace_scene(bytes_to_var(raw)):
+		push_warning("Quest Live: scene rejected before swap")
+		return false
+	return true
+
+func _replace_scene(data: Variant) -> bool:
+	var tree := get_tree()
+	var old := get_parent()
+	if old != tree.current_scene or not data is Array or data.size() != 3 or data[0] != old.scene_file_path:
+		return false
+	if data[1] != "0.tscn" or not data[2] is Dictionary or not data[2].has(data[1]) or data[2].size() > 512:
+		return false
+	for file in data[2]:
+		if not file is String or file != file.get_file() or not file.get_basename().is_valid_int() or file.get_extension() not in ["tscn", "tres", "res"] or not data[2][file] is PackedByteArray:
+			return false
+	var dir := "user://quest-live-" + revision
+	if DirAccess.make_dir_recursive_absolute(dir) != OK:
+		return false
+	var written := true
+	for file in data[2]:
+		var stream := FileAccess.open(dir.path_join(file), FileAccess.WRITE)
+		if not stream or not stream.store_buffer(data[2][file]):
+			written = false
+			break
+		stream.close()
+	var packed: PackedScene
+	if written:
+		packed = ResourceLoader.load(dir.path_join(data[1]), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as PackedScene
+	for file in data[2]:
+		DirAccess.remove_absolute(dir.path_join(file))
+	DirAccess.remove_absolute(dir)
+	if not packed or not packed.can_instantiate():
+		return false
+	var fresh := packed.instantiate()
+	if not fresh or fresh.get_class() != old.get_class() or (old.get_script() and not fresh.get_script()):
+		if fresh:
+			fresh.free()
+		return false
+	fresh.scene_file_path = old.scene_file_path
+	var restore := old.has_method("quest_save") and fresh.has_method("quest_restore")
+	var saved = old.quest_save() if restore else null
+	var xr := tree.root.use_xr
+	var cameras := fresh.find_children("*", "XRCamera3D", true, false)
+	if xr and cameras.is_empty():
+		fresh.free()
+		return false
+	switching = true
+	_swap.call_deferred(old, fresh, restore, saved, cameras)
+	return true
+
+func _swap(old: Node, fresh: Node, restore: bool, saved: Variant, cameras: Array) -> void:
+	var tree := get_tree()
+	if tree.current_scene != old:
+		fresh.free()
+		switching = false
+		return
+	# change_scene_to_node leaves a frame without a stereo camera. Swap both
+	# roots in the same deferred callback before the next XR render.
+	tree.set_meta("_quest_live_switch", self)
+	reparent(tree.root, false)
+	tree.current_scene = null
+	tree.root.remove_child(old)
+	old.queue_free()
+	tree.root.add_child(fresh)
+	tree.current_scene = fresh
+	if tree.root.use_xr and not cameras.is_empty():
+		if not tree.root.get_camera_3d() is XRCamera3D:
+			cameras[0].make_current()
+		# The new camera missed this frame's internal process. Prime stereo
+		# projections before the renderer checks the viewport's view count.
+		tree.root.get_camera_3d().notification(Node.NOTIFICATION_INTERNAL_PROCESS)
+	get_tree().remove_meta("_quest_live_switch")
+	reparent(fresh, false)
+	if restore:
+		fresh.quest_restore(saved)
+	motion.clear()
+	last = ""
+	rejected = ""
+	tree.scene_changed.emit()
+	applied_revision = revision
+	transfer_receipt = "D" + revision
+	switching = false
+	print("Quest Live: scene applied ", fresh.scene_file_path, " nodes=", fresh.find_children("*", "", true, false).size())

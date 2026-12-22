@@ -1,0 +1,41 @@
+#!/bin/bash
+# Run only on the isolated package fixture. Trigger an actual editor save.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test "$(pwd -P)" = "${QUEST_FIXTURE_DIR:-}"
+godot=${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
+cp addons/quest_live/plugin.gd plugin.backup
+trap 'mv plugin.backup addons/quest_live/plugin.gd' EXIT
+sed -i '' '/add_dock(dock)/a\
+	_test_saved.call_deferred()
+s/bridge.start(exporter.key)/bridge.start(exporter.key, 26205)/
+' addons/quest_live/plugin.gd
+cat >>addons/quest_live/plugin.gd <<'GD'
+
+func _test_saved() -> void:
+	await get_tree().create_timer(0.5).timeout
+	var scene := EditorInterface.get_edited_scene_root()
+	if not scene:
+		get_tree().quit(1)
+		return
+	var node := MeshInstance3D.new()
+	node.name = "NewBox"
+	node.mesh = BoxMesh.new()
+	scene.add_child(node)
+	node.owner = scene
+	auto_reload.button_pressed = true
+	EditorInterface.save_scene_as(scene.scene_file_path, false)
+	await get_tree().create_timer(0.8).timeout
+	if bridge.bundle.is_empty():
+		get_tree().quit(1)
+		return
+	var result = bytes_to_var(bridge.bundle.decompress_dynamic(40000000, FileAccess.COMPRESSION_DEFLATE))
+	if not "NewBox" in result[2]["0.tscn"].get_string_from_utf8():
+		get_tree().quit(1)
+		return
+	print("Editor save reload PASS")
+	get_tree().quit()
+GD
+"$godot" --headless --xr-mode off --editor --max-fps 60 --quit-after 20000 sample/main.tscn 2>&1 | tee editor-test.log
+grep -q 'Editor save reload PASS' editor-test.log
+! grep -q 'SCRIPT ERROR' editor-test.log || exit 1

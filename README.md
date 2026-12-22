@@ -1,4 +1,4 @@
-# Godot Quest Live · 0.9.0-beta.1
+# Godot Quest Live · 0.9.0-beta.2
 
 ![Quest Live](docs/store/thumbnail.png)
 
@@ -11,6 +11,10 @@ An experimental Godot 4.8 editor plugin for iterating on Quest from a Mac. The g
 Extract the addon ZIP into the project root. Enable **Quest Live** under Project Settings → Plugins. Follow the [integration guide](docs/integration.md) to attach the debug client and mark nodes **before** the first Android export. Use **Setup** for ADB and the package ID, then **Live** to run or reconnect. Reconnect preserves the running session. [View the dock](docs/store/live.png).
 
 The ZIP contains only the addon. For the sample, use the full repository. Read the [security notes](SECURITY.md) before enabling code updates.
+
+## Scene hot reload
+
+Install the beta 2 debug receiver once. Save the running scene, then use **Live → Reload saved scene** or enable **Reload on save**. Add or remove nodes, swap a model, change a material or update sync groups without reinstalling. The scene is recreated inside the app. Use root state hooks for values that should survive. See [supported assets and limits](docs/integration.md#reload-a-saved-scene).
 
 ## Start locally
 

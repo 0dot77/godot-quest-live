@@ -3,6 +3,10 @@ extends EditorPlugin
 
 const SAMPLE := "org.godotengine.questlive"
 var emblem: Control
+var auto_reload: CheckBox
+var reload_info: Label
+var reload_due := 0
+var reload_path := ""
 var details: Label
 var selection_info: Label
 var enable_button: Button
@@ -107,6 +111,18 @@ func _enter_tree() -> void:
 	enable_button = _button(actions, _tr("Sync", "동기화"), _mark_selected.bind(true), "Add")
 	disable_button = _button(actions, _tr("Remove", "해제"), _mark_selected.bind(false), "ZoomLess")
 	disable_button.tooltip_text = _tr("Stop syncing the selected nodes. Nodes stay in your scene.", "선택한 노드를 씬에 남겨두고 동기화만 해제합니다.")
+	box.add_child(HSeparator.new())
+	_heading(_tr("Scene hot reload", "씬 핫 리로드"))
+	_button(box, _tr("Reload saved scene", "저장한 씬 다시 불러오기"), _reload_saved, "Reload")
+	auto_reload = CheckBox.new()
+	auto_reload.text = _tr("Reload on save", "저장 시 자동 리로드")
+	auto_reload.button_pressed = settings.get_project_metadata("quest_live", "auto_reload", false)
+	auto_reload.toggled.connect(_toggle_reload)
+	box.add_child(auto_reload)
+	reload_info = _hint(_tr("Recreates the scene, including new nodes and assets. Runtime state may reset.", "새 노드와 리소스를 포함해 씬을 다시 만듭니다. 실행 상태가 초기화될 수 있습니다."))
+	scene_saved.connect(_saved)
+	resource_saved.connect(_resource_saved)
+	EditorInterface.get_resource_filesystem().resources_reimported.connect(_reimported)
 	box = _page(tabs, _tr("Setup", "설정"))
 	_heading(_tr("Android build", "Android 빌드"))
 	package_id = _field("package", _tr("Package ID", "패키지 ID"), _package_default())
@@ -118,7 +134,7 @@ func _enter_tree() -> void:
 	_action(box, _tr("Check connection", "ADB 연결 확인"), _device.bind(false), "Search")
 	if FileAccess.file_exists("res://sample/main.tscn") and _package_default() == SAMPLE:
 		_action(box, _tr("Install & run sample", "샘플 설치 및 실행"), _install, "ArrowDown")
-	_hint(_tr("Install a debug APK once. Rebuild after changing sync groups, permissions or native plugins.", "디버그 APK를 한 번 설치하세요. 동기화 그룹·권한·네이티브 플러그인 변경 후에는 다시 빌드하세요."))
+	_hint(_tr("Install the updated debug APK once. Rebuild for native plugins or permissions.", "새 디버그 APK를 한 번 설치하세요. 권한·네이티브 플러그인 변경 시 다시 빌드하세요."))
 	box.add_child(HSeparator.new())
 	_heading("PippinVR · OpenXR")
 	var vr := VR.status()
@@ -267,7 +283,7 @@ func _mark_selected(enabled: bool) -> void:
 			undo.add_do_method(node, "remove_from_group", "quest_live")
 			undo.add_undo_method(node, "add_to_group", "quest_live", true)
 	undo.commit_action()
-	_notice(_tr("Changed %d nodes. Save and rebuild the APK.", "%d개 대상 변경 · 저장 후 APK를 다시 빌드하세요.") % changes.size())
+	_notice(_tr("Changed %d nodes. Save and reload the scene.", "%d개 대상 변경 · 저장 후 씬을 다시 불러오세요.") % changes.size())
 
 func _preview() -> void:
 	var result := VR.status()
@@ -305,6 +321,49 @@ func _device(launch: bool, reconnect: bool = false, apk: String = "") -> void:
 		for button in device_actions:
 			button.disabled = true
 
+func _toggle_reload(enabled: bool) -> void:
+	settings.set_project_metadata("quest_live", "auto_reload", enabled)
+	if not enabled:
+		reload_due = 0
+
+func _saved(path_name: String) -> void:
+	var root := EditorInterface.get_edited_scene_root()
+	if auto_reload.button_pressed and root and (root.scene_file_path == path_name or bridge.dependencies.has(path_name)):
+		reload_path = root.scene_file_path
+		reload_due = Time.get_ticks_msec() + 350
+
+func _resource_saved(resource: Resource) -> void:
+	_saved(resource.resource_path)
+
+func _reimported(files: PackedStringArray) -> void:
+	for file in files:
+		_saved(file)
+
+func _reload_saved() -> void:
+	reload_due = 0
+	var root := EditorInterface.get_edited_scene_root()
+	if not root or root.scene_file_path.is_empty() or not bridge.server.is_listening():
+		_notice(_tr("Save a scene and check port 6088.", "씬 저장 여부와 6088 포트를 확인하세요."), true)
+		return
+	bridge.send_scene(root.scene_file_path)
+
+func _reload_feedback(root: Node) -> void:
+	if reload_due and Time.get_ticks_msec() >= reload_due:
+		reload_due = 0
+		if root and root.scene_file_path == reload_path:
+			_reload_saved()
+	match bridge.reload_status:
+		"":
+			return
+		"queued":
+			reload_info.text = _tr("Waiting for an updated debug app", "새 수신기가 포함된 앱 연결 대기")
+		"applied":
+			reload_info.text = _tr("Scene reloaded", "씬 리로드 완료")
+		"rejected":
+			reload_info.text = _tr("Reload failed. Check the running scene and dependencies.", "리로드 실패 · 실행 중인 씬과 리소스를 확인하세요.")
+		_:
+			reload_info.text = bridge.reload_status
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(details):
 		return
@@ -323,6 +382,7 @@ func _process(delta: float) -> void:
 	_refresh_selection()
 	if not bridge.server.is_listening():
 		return
+	_reload_feedback(root)
 	bridge.snapshot(root)
 	var recent := bridge.last_served > 0 and Time.get_ticks_msec() - bridge.last_served < 2000
 	var scripts: int = bridge.state[2].size() if bridge.state.size() == 3 else 0

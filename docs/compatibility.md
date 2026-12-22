@@ -51,3 +51,9 @@ The tester confirmed the cube was visible after gaze-relative placement with dep
 After switching to a persistent TCP connection, a local Godot test host varied the cube position by ±9.5 cm twice over four seconds, sending 120 poses at 30 Hz through ADB reverse. The headset acknowledged all 120 changes. Median receipt spacing was 29.35 ms and maximum spacing was 45.60 ms. The original pose was acknowledged and the editor connection restored. Runtime samples after startup were around 72 fps.
 
 The receiver acknowledges acceptance of a new target. It interpolates ordinary transform changes over 45 ms and can retarget mid-movement. This benchmark measures receipt spacing, not visual latency or the editor's drag event rate. The earlier 200 ms polling results describe the previous build.
+
+## Scene reload · beta 2 · 2026-12-22
+
+Godot 4.8 on macOS and Quest 3 over ADB reverse. With the updated debug receiver installed, a test host added a sphere with an external texture, replaced it with a box, removed it, moved the original cube and restored its position. The two textured transfers were about 198 KB each. All five updates were acknowledged in the same app process. The app logged 18, 18 and 17 descendant nodes across the three scene swaps. A startup reconnect occurred. The final run had no stereo camera mismatch after initializing the new camera's projections before rendering. Acknowledgments and logs confirm application, not visual smoothness or exact motion-to-display latency.
+
+Desktop tests separately cover saving an edited scene through the editor, importing a generated GLB with a texture, checking transferred pixel data, interrupting a multi-chunk transfer, rejecting a mismatched root path and restoring the sample hit count. These checks do not establish compatibility with every importer, shader or custom script.

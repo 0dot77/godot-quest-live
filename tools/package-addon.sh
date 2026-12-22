@@ -16,7 +16,7 @@ cfg.read(base / "plugin.cfg")
 version = cfg["plugin"]["version"].strip('"')
 out = Path("build/release") / f"godot-quest-live-{version}.zip"
 files = {p: base / p for p in ("plugin.cfg", "client.gd.txt")}
-for stem in ("adb", "export", "plugin", "server", "vr", "runtime/hands", "runtime/live"):
+for stem in ("adb", "bundle", "export", "plugin", "server", "vr", "runtime/hands", "runtime/live"):
     for ext in (".gd", ".gd.uid"):
         files[stem + ext] = base / (stem + ext)
 for name in ("LICENSE", "SECURITY.md", "CHANGELOG.md", "docs/integration.md", "tools/vr-editor.sh", "tools/vr_status.gd", "tools/vr_status.gd.uid"):
