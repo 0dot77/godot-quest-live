@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 				return
 	if not sent:
 		peer.set_no_delay(true)
-		nonce = "QL2:H:" + Crypto.new().generate_random_bytes(21).hex_encode()
+		nonce = "QL2:H:I:" + Crypto.new().generate_random_bytes(20).hex_encode()
 		var receipt := ("W" + rejected.sha256_text()) if rejected != "" else ("V" + last.sha256_text())
 		if not upstream.is_empty():
 			receipt = "U" + upstream.sha256_text()
@@ -455,7 +455,8 @@ func _respond(encoded: String) -> bool:
 		return false
 	var cmd: Array = packet[1]
 	var result = "Scene mismatch"
-	var tracking: bool = cmd.size() == 4 and cmd[0] == "head" and cmd[2] is bool and cmd[3] is String
+	var inputs: bool = cmd.size() == 5 and cmd[0] == "inputs" and cmd[4] is bool
+	var tracking: bool = (inputs or (cmd.size() == 4 and cmd[0] == "head")) and cmd[2] is bool and cmd[3] is String
 	if (tracking or (cmd.size() == 2 and cmd[0] == "edit")) and cmd[1] == get_parent().scene_file_path:
 		result = []
 		if not tracking or cmd[2]:
@@ -472,7 +473,9 @@ func _respond(encoded: String) -> bool:
 			var scene := get_parent() as Node3D
 			if scene and cmd[3] == scan_id and scan_id and not is_zero_approx(scene.global_basis.determinant()):
 				correction = scene.global_transform.affine_inverse() * scan_frame
-			result = [result, _head_pose(), correction]
+			result = [result, _head_pose() if not inputs or cmd[4] else null, correction]
+			if inputs:
+				result.append(_input_poses())
 	elif cmd.size() == 4 and cmd[0] == "room" and cmd[1] == get_parent().scene_file_path and cmd[2] is String and cmd[3] is int:
 		result = _room_chunk(cmd[2], cmd[3])
 	upstream = Marshalls.raw_to_base64(var_to_bytes([packet[0], result]))
@@ -491,6 +494,46 @@ func _head_pose() -> Variant:
 	if not pose or not pose.has_tracking_data:
 		return null
 	return scene.global_transform.affine_inverse() * camera.global_transform
+
+# Send only valid joints or a controller grip and aim, never buttons.
+func _input_poses() -> Array:
+	var scene := get_parent() as Node3D
+	var camera := get_viewport().get_camera_3d() as XRCamera3D
+	if not scene or not camera or not scene.is_ancestor_of(camera) or not get_viewport().use_xr or is_zero_approx(scene.global_basis.determinant()):
+		return [null, null]
+	var origin := camera.get_parent_node_3d()
+	while origin and not origin is XROrigin3D:
+		origin = origin.get_parent_node_3d()
+	if not origin:
+		return [null, null]
+	var local := scene.global_transform.affine_inverse() * origin.global_transform
+	return [_input_side(0, local), _input_side(1, local)]
+
+func _input_side(side: int, local: Transform3D) -> Variant:
+	var hand := XRServer.get_tracker(&"/user/hand_tracker/left" if side == 0 else &"/user/hand_tracker/right") as XRHandTracker
+	if hand and hand.has_tracking_data and hand.hand_tracking_source in [XRHandTracker.HAND_TRACKING_SOURCE_UNOBSTRUCTED, XRHandTracker.HAND_TRACKING_SOURCE_UNKNOWN]:
+		var valid := 0
+		var points := PackedVector3Array()
+		points.resize(XRHandTracker.HAND_JOINT_MAX)
+		for i in points.size():
+			if hand.get_hand_joint_flags(i) & XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID:
+				var point := local * hand.get_hand_joint_transform(i).origin
+				if point.is_finite():
+					points[i] = point
+					valid |= 1 << i
+		if valid:
+			return [valid, points]
+	var controller := XRServer.get_tracker(&"left_hand" if side == 0 else &"right_hand") as XRControllerTracker
+	if not controller:
+		return null
+	var grip := controller.get_pose(&"grip")
+	if not grip or not grip.has_tracking_data:
+		grip = controller.get_pose(&"default")
+	if not grip or not grip.has_tracking_data:
+		return null
+	var aim := controller.get_pose(&"aim")
+	var pose := local * grip.get_adjusted_transform()
+	return [pose, local * aim.get_adjusted_transform() if aim and aim.has_tracking_data else pose]
 
 func _room_chunk(id: String, cursor: int) -> Variant:
 	if cursor == 0:

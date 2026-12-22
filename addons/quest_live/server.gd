@@ -101,6 +101,7 @@ var rejection := ""
 var extension: RefCounted
 var supports_return := false
 var supports_pose := false
+var supports_inputs := false
 var challenge := ""
 var recipient: RefCounted
 var requested_at := 0
@@ -128,6 +129,7 @@ func poll() -> void:
 		capable = false
 		supports_return = false
 		supports_pose = false
+		supports_inputs = false
 		challenge = ""
 		recipient = null
 		offset = 0
@@ -179,6 +181,7 @@ func poll() -> void:
 				return
 			supports_return = request.begins_with("QL2:")
 			supports_pose = request.begins_with("QL2:H:")
+			supports_inputs = request.begins_with("QL2:H:I:")
 			_receipt(request[48], request.right(64))
 			confirmed = request.right(64) if request[48] in ["+", "Y", "V"] else ""
 			failed = request.right(64) if request[48] in ["-", "N", "W"] else ""

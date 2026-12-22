@@ -1,4 +1,4 @@
-# Quest Live Spatial · 0.2.0
+# Quest Live Spatial · 0.3.0
 
 Godot 4.8에서 스캔한 방을 현재 3D 씬에 겹쳐 보고, 헤드셋으로 가상 물체를 배치하는 선택형 플러그인이다. 이 개발 버전은 Quest Live 1.0 배포본에 포함되지 않는다.
 
@@ -23,6 +23,8 @@ Godot 4.8에서 스캔한 방을 현재 3D 씬에 겹쳐 보고, 헤드셋으로
 
 - **실내 · 앞벽 숨김**은 한쪽 면을 숨겨 가까운 벽 너머의 실내가 보이게 한다. 스캔의 면 방향이 반대라면 **반대 면 보기**로 전환한다. **전체 · 양면 보기**에서는 안팎을 모두 그린다. **단면 높이**를 낮추면 천장과 높은 벽을 걷어낼 수 있다. 원본 삼각형에는 영향이 없다.
 - **Quest 위치와 방향 표시**를 켜면 현재 활성 XR 카메라의 위치와 전방 방향을 주황색 헤드셋과 화살표로 표시한다. 시선 추적 데이터는 사용하지 않는다. 새 디버그 APK가 필요하다. 배치 허용과 독립적이며 기본값은 꺼짐이다. 신호가 0.5초 이상 없거나 추적이 끊기면 표시를 숨긴다.
+- **손과 컨트롤러 표시**는 헤드셋 표시와 별개로 켠다. 왼쪽은 하늘색, 오른쪽은 분홍색이다. 한쪽마다 추적 가능한 손 관절을 최대 26개까지 연결해 그리며, 손이 추적되지 않으면 컨트롤러 그립과 방향선을 표시한다. 런타임이 조준 자세를 제공하지 않으면 그립 방향을 사용한다. 컨트롤러에서 추정한 손 모형은 그리지 않는다. 입력이 사라지면 해당 표시도 사라진다.
+- 디버그 APK를 한 번 업데이트해야 새 입력 기능이 활성화된다. 헤드셋과 입력 추적은 기본적으로 꺼져 있다. 활성화된 동안에만 에디터가 요청하며 버튼 상태나 추적 이력을 저장하지 않는다.
 - 방을 직접 가져온 같은 앱 세션에서는 추적 중 씬 루트 변화를 보정한다. 기기의 실제 추적 기준이 바뀌거나 앱을 다시 실행하면 스캔을 다시 가져온다. 저장한 방 파일에는 헤드셋 이동 기록이나 보정값을 넣지 않는다.
 
 ## 범위와 주의점
@@ -43,3 +45,5 @@ Godot 4.8에서 스캔한 방을 현재 3D 씬에 겹쳐 보고, 헤드셋으로
 Enable **Quest Live Spatial** to open a local standalone `.qlroom` preview in any 3D scene. For live operations, also enable **Quest Live** from the same development build and rebuild the debug APK once. In the sample, grant spatial permission and complete a room scan. Select **Import from Quest** for a temporary root-relative mesh. Reimport after recentering. **Save scan** writes an unencrypted room file. Keep it outside shared projects. Enable **Allow placement**, grip or pinch near the cube and release to commit one undoable change. Save the scene to persist the placement. The preview itself is excluded from the scene.
 
 The solid cutaway preview uses face shading. Switch sides if the near wall blocks the view, or lower the section height. **Show Quest pose** displays the tracked XR camera and its forward direction, independently of placement permission. It requires a new debug APK. It is off by default and pose history is never saved.
+
+Enable **Hands and controllers** independently of head tracking. Blue indicates left and pink indicates right. Each side shows the tracked hand joints or a controller with its aim ray. The grip direction is used if aim is unavailable. Requires the matching updated debug APK.

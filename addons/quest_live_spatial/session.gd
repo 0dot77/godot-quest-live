@@ -44,6 +44,8 @@ func clear_room() -> void:
 
 func tick(delta := 0.016) -> void:
 	var now := Time.get_ticks_msec()
+	for side in inputs:
+		side.tick(delta)
 	if is_instance_valid(headset):
 		if now > head_until:
 			_hide_head()
@@ -66,6 +68,9 @@ func command() -> Array:
 	if transfer:
 		operation = "room"
 		return ["room", root.scene_file_path, transfer, partial.size()]
+	if inputs_enabled:
+		operation = "inputs"
+		return ["inputs", root.scene_file_path, editing, scan_id, tracking]
 	if tracking:
 		operation = "head"
 		return ["head", root.scene_file_path, editing, scan_id]
@@ -81,8 +86,15 @@ func receive(reply: Variant) -> void:
 		cancel(reply.left(160))
 	elif operation == "room" and transfer:
 		_chunk(reply)
-	elif operation == "head" and tracking and reply is Array and reply.size() == 3:
-		_update_head(reply[1], reply[2])
+	elif operation in ["head", "inputs"] and reply is Array and reply.size() == (4 if operation == "inputs" else 3):
+		if tracking:
+			_update_head(reply[1])
+		var correction = reply[2]
+		if scan_id and is_instance_valid(room) and correction is Transform3D and correction.is_finite() and absf(correction.basis.determinant()) > 0.000001:
+			room.transform = correction
+		if operation == "inputs" and inputs_enabled and reply[3] is Array and reply[3].size() == 2:
+			for side in 2:
+				inputs[side].update(root, side, reply[3][side])
 		if editing and reply[0] is Array and not reply[0].is_empty():
 			_place(reply[0])
 	elif operation == "edit" and editing and reply is Array and not reply.is_empty():
@@ -212,6 +224,9 @@ var surface_mode := 0
 var cut_fraction := 1.0
 var scan_id := ""
 var tracking := false
+var inputs_enabled := false
+const InputPreview = preload("input_preview.gd")
+var inputs := [InputPreview.new(), InputPreview.new()]
 var headset: Node3D
 var head_until := 0
 var destination := Transform3D.IDENTITY
@@ -229,6 +244,13 @@ func style_room(mode: int, fraction: float) -> void:
 	var box := room.mesh.get_aabb()
 	material.set_shader_parameter("side", mode)
 	material.set_shader_parameter("cut_height", lerpf(box.position.y, box.end.y, cut_fraction) + 0.001)
+
+func track_inputs(enabled: bool) -> void:
+	inputs_enabled = enabled
+	revision += 1
+	if not enabled:
+		for side in inputs:
+			side.clear()
 
 func track(enabled: bool) -> void:
 	tracking = enabled
@@ -276,12 +298,10 @@ func _make_head() -> void:
 	tip.height = 0.15
 	_part(tip, Vector3(0, 0, -0.65), Color("ffac39"))
 
-func _update_head(pose: Variant, correction: Variant) -> void:
+func _update_head(pose: Variant) -> void:
 	if not pose is Transform3D or not pose.is_finite() or pose.origin.length_squared() > 1000000 or not pose.basis.determinant() > 0.000001:
 		_hide_head()
 		return
-	if scan_id and is_instance_valid(room) and correction is Transform3D and correction.is_finite() and absf(correction.basis.determinant()) > 0.000001:
-		room.transform = correction
 	destination = pose.orthonormalized()
 	if not is_instance_valid(headset):
 		_make_head()

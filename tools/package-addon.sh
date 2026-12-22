@@ -43,7 +43,7 @@ base = Path("addons/quest_live_spatial")
 cfg.read(base / "plugin.cfg")
 version = cfg["plugin"]["version"].strip('"')
 out = Path("build/release") / f"godot-quest-live-spatial-{version}.zip"
-files = {name: base / name for name in ("plugin.cfg", "plugin.gd", "plugin.gd.uid", "session.gd", "session.gd.uid", "room.gdshader", "room.gdshader.uid")}
+files = {name: base / name for name in ("plugin.cfg", "plugin.gd", "plugin.gd.uid", "session.gd", "session.gd.uid", "room.gdshader", "room.gdshader.uid", "input_preview.gd", "input_preview.gd.uid")}
 files["LICENSE"] = Path("LICENSE")
 files["README.md"] = Path("docs/scene-mesh.md")
 package(base, out, files)

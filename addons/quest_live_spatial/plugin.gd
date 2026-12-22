@@ -12,6 +12,8 @@ var progress: ProgressBar
 var editing: CheckBox
 var follow: CheckBox
 var head_status: Label
+var show_inputs: CheckBox
+var input_status: Label
 var display: OptionButton
 var height: HSlider
 var fetch: Button
@@ -92,6 +94,12 @@ func _enter_tree() -> void:
 	follow.toggled.connect(session.track)
 	list.add_child(follow)
 	head_status = _label("")
+	show_inputs = CheckBox.new()
+	show_inputs.text = _t("Hands and controllers", "손과 컨트롤러 표시")
+	show_inputs.toggled.connect(session.track_inputs)
+	list.add_child(show_inputs)
+	input_status = _label("")
+	input_status.add_theme_color_override("font_color", Color("bcd4e0"))
 	open = _button(_t("Open scan…", "스캔 열기…"), "Folder", _choose.bind(false))
 	save = _button(_t("Save scan…", "스캔 파일 저장…"), "Save", _choose.bind(true))
 	clear = _button(_t("Clear preview", "미리보기 지우기"), "Clear", session.clear_room)
@@ -159,6 +167,7 @@ func _process(delta: float) -> void:
 		selected_root = id
 		editing.button_pressed = false
 		follow.button_pressed = false
+		show_inputs.button_pressed = false
 		session.reset(scene)
 	if bridge != current:
 		_detach()
@@ -170,6 +179,7 @@ func _process(delta: float) -> void:
 	var link: int = bridge.connections if online else -1
 	if connection != link or not bridge:
 		follow.button_pressed = false
+		show_inputs.button_pressed = false
 		if editing.button_pressed or session.transfer:
 			editing.button_pressed = false
 			session.cancel()
@@ -182,6 +192,14 @@ func _process(delta: float) -> void:
 	elif bridge and bridge.peer and not bridge.supports_return and bridge.last_served:
 		status.text = _t("Update the debug APK", "디버그 APK를 업데이트하세요")
 	var capable: bool = online and "supports_pose" in bridge and bridge.supports_pose
+	var can_show: bool = capable and "supports_inputs" in bridge and bridge.supports_inputs
+	show_inputs.disabled = not ready or not can_show or not session.transfer.is_empty()
+	input_status.visible = show_inputs.button_pressed or (ready and capable and not can_show)
+	if show_inputs.button_pressed:
+		var names := {"": _t("Waiting", "대기"), "hand": _t("Hand", "손"), "controller": _t("Controller", "컨트롤러")}
+		input_status.text = _t("Blue L · %s   /   Pink R · %s", "하늘색 왼쪽 · %s   /   분홍색 오른쪽 · %s") % [names[session.inputs[0].kind], names[session.inputs[1].kind]]
+	elif input_status.visible:
+		input_status.text = _t("Update the debug APK for hand tracking", "손 표시에는 새 디버그 APK가 필요합니다")
 	follow.disabled = not ready or not capable or not session.transfer.is_empty()
 	head_status.visible = follow.button_pressed or (ready and not capable)
 	if not capable:
