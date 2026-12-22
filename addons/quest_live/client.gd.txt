@@ -49,9 +49,12 @@ func _process(delta: float) -> void:
 		return
 	_animate(delta)
 	var now := Time.get_ticks_msec()
+	if (edit_until and now >= edit_until and room_bytes.is_empty()) or (not room_bytes.is_empty() and now >= room_until):
+		_reset_return()
 	peer.poll()
 	var status := peer.get_status()
 	if now >= next or (sent and status != StreamPeerTCP.STATUS_CONNECTED):
+		_reset_return()
 		peer.disconnect_from_host()
 		next = now + 1000
 		buffer = ""
@@ -77,21 +80,30 @@ func _process(delta: float) -> void:
 				return
 	if not sent:
 		peer.set_no_delay(true)
-		nonce = Crypto.new().generate_random_bytes(24).hex_encode()
+		nonce = "QL2:" + Crypto.new().generate_random_bytes(22).hex_encode()
 		var receipt := ("W" + rejected.sha256_text()) if rejected != "" else ("V" + last.sha256_text())
-		if not transfer_receipt.is_empty():
+		if not upstream.is_empty():
+			receipt = "U" + upstream.sha256_text()
+		elif not transfer_receipt.is_empty():
 			receipt = transfer_receipt
 			transfer_receipt = ""
 		var request := nonce + receipt
 		sent = true
 		next = now + 1500
-		peer.put_data((request + sign_text("request" + request) + "\n").to_utf8_buffer())
+		var packet := request + sign_text("request" + request) + "\n"
+		if not upstream.is_empty():
+			packet += upstream + "\n"
+			upstream = ""
+		peer.put_data(packet.to_utf8_buffer())
 
 func accept_packet(packet: String) -> bool:
 	var body := packet.substr(64)
 	if body.length() > 130000 or packet.left(64) != sign_text(nonce + body):
 		return false
+	if body.begins_with("?"):
+		return _respond(body.substr(1))
 	if body.begins_with("!"):
+		_reset_return()
 		return _receive_scene(body)
 	if incoming:
 		_discard()
@@ -143,6 +155,7 @@ func accept_packet(packet: String) -> bool:
 		if "text" in props and (not target is Label3D or not props.text is String):
 			return false
 	# Commit only after all target paths and all replacement scripts pass validation.
+	baseline.clear()
 	for target in staged:
 		var old = target.behavior
 		var candidate = staged[target]
@@ -152,8 +165,9 @@ func accept_packet(packet: String) -> bool:
 	for path in data[1]:
 		var target := _target(root, path)
 		var props: Dictionary = data[1][path]
+		baseline[path] = props.transform
 		var before: Dictionary = previous[1].get(path, {})
-		if before.get("transform") != props.transform:
+		if before.get("transform") != props.transform and target.transform != props.transform:
 			_move(target, props.transform, not before.has("transform"))
 		if before.get("visible") != props.visible:
 			target.visible = props.visible
@@ -170,6 +184,7 @@ func accept_packet(packet: String) -> bool:
 			target.text = props.text
 	rejected = ""
 	last = body
+	_finish_placement()
 	return true
 
 func _target(root: Node, path: Variant) -> Node:
@@ -336,6 +351,7 @@ func _swap(old: Node, fresh: Node, scripts: Dictionary, cameras: Array) -> void:
 			for field in record[1]:
 				node.set(field, record[1][field])
 	motion.clear()
+	baseline.clear()
 	last = ""
 	rejected = ""
 	tree.scene_changed.emit()
@@ -386,3 +402,94 @@ func _capture(old: Node, fresh: Node, scripts: Dictionary) -> Dictionary:
 				values[field] = value
 		saved[target] = [false, values]
 	return saved
+
+# Only explicit gestures are published. Tracking poses, animation and normal
+# downstream interpolation must never be interpreted as user edits.
+var upstream := ""
+var edit_until := 0
+var gesture := []
+var awaiting_pose := ""
+var baseline := {}
+var room_bytes := PackedByteArray()
+var room_id := ""
+var room_until := 0
+
+func quest_edit_enabled() -> bool:
+	return Time.get_ticks_msec() < edit_until and not switching and awaiting_pose.is_empty() and (gesture.is_empty() or not gesture[3])
+
+func publish_transform(node: Node3D, final: bool) -> void:
+	if not quest_edit_enabled() or not node or not node.is_in_group("quest_live"):
+		return
+	var path := String(get_parent().get_path_to(node))
+	if not baseline.has(path) or not node.transform.is_finite():
+		return
+	if not gesture.is_empty() and (gesture[0] != path or gesture[3]):
+		return
+	motion.erase(node)
+	gesture = [path, baseline[path] if gesture.is_empty() else gesture[1], node.transform, final]
+
+func _finish_placement() -> void:
+	if awaiting_pose.is_empty():
+		return
+	var target := _target(get_parent(), awaiting_pose)
+	if target is Node3D and baseline.has(awaiting_pose):
+		motion.erase(target)
+		target.transform = baseline[awaiting_pose]
+	awaiting_pose = ""
+
+func _reset_return() -> void:
+	_finish_placement()
+	edit_until = 0
+	if not gesture.is_empty():
+		var target := _target(get_parent(), gesture[0])
+		if target is Node3D and baseline.has(gesture[0]):
+			target.transform = baseline[gesture[0]]
+	gesture = []
+	room_bytes.clear()
+	room_id = ""
+	upstream = ""
+
+func _respond(encoded: String) -> bool:
+	var packet = bytes_to_var(Marshalls.base64_to_raw(encoded))
+	if not packet is Array or packet.size() != 2 or not packet[0] is String or not packet[1] is Array:
+		return false
+	var cmd: Array = packet[1]
+	var result = "Scene mismatch"
+	if cmd.size() == 2 and cmd[0] == "edit" and cmd[1] == get_parent().scene_file_path:
+		edit_until = Time.get_ticks_msec() + 750
+		_finish_placement()
+		result = gesture
+		if not gesture.is_empty() and gesture[3]:
+			awaiting_pose = gesture[0]
+			gesture = []
+	elif cmd.size() == 4 and cmd[0] == "room" and cmd[1] == get_parent().scene_file_path and cmd[2] is String and cmd[3] is int:
+		result = _room_chunk(cmd[2], cmd[3])
+	upstream = Marshalls.raw_to_base64(var_to_bytes([packet[0], result]))
+	return true
+
+func _room_chunk(id: String, cursor: int) -> Variant:
+	if cursor == 0:
+		room_bytes.clear()
+		if not get_parent().has_method("quest_room_mesh"):
+			return "Scene has no quest_room_mesh() provider"
+		var mesh = get_parent().quest_room_mesh()
+		if not mesh is Dictionary:
+			return "Invalid room"
+		if mesh.has("error"):
+			return str(mesh.error).left(160)
+		var vertices = mesh.get("vertices")
+		var indices = mesh.get("indices")
+		if not vertices is PackedVector3Array or not indices is PackedInt32Array or vertices.size() > 200000 or indices.size() > 600000:
+			return "Room exceeds mesh limits"
+		room_id = id
+		room_bytes = vertices.to_byte_array()
+		room_bytes.append_array(indices.to_byte_array())
+		room_bytes = PackedInt32Array([vertices.size(), indices.size()]).to_byte_array() + room_bytes
+	if id != room_id or cursor < 0 or cursor >= room_bytes.size():
+		return "Room transfer expired"
+	room_until = Time.get_ticks_msec() + 3000
+	var end := mini(room_bytes.size(), cursor + 65536)
+	var chunk := [id, cursor, room_bytes.size(), room_bytes.slice(cursor, end)]
+	if end == room_bytes.size():
+		room_bytes.clear()
+	return chunk

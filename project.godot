@@ -17,7 +17,7 @@ config/icon="res://sample/icon.svg"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/quest_live/plugin.cfg")
+enabled=PackedStringArray("res://addons/quest_live/plugin.cfg", "res://addons/quest_live_spatial/plugin.cfg")
 
 [rendering]
 

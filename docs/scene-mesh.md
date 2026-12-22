@@ -1,12 +1,37 @@
-# 실제 방을 기준으로 편집하기
+# Quest Live Spatial · 0.1.0
 
-Quest 3의 시스템 공간 스캔과 공간 데이터 권한을 이용하면 실제 책상 위에 가상 큐브를 놓고 벽과의 충돌을 처리할 수 있다. 현재 샘플은 방 스캔 요청, 사물 분류 표시와 로컬 핀을 지원한다. 방 메시를 Mac으로 전송하거나 에디터에 표시하는 기능은 아직 없다.
+Godot 4.8에서 스캔한 방을 현재 3D 씬에 겹쳐 보고, 헤드셋으로 가상 물체를 배치하는 선택형 플러그인이다. 이 개발 버전은 Quest Live 1.0 배포본에 포함되지 않는다.
 
-## 별도 확장으로 구현할 경우
+## 설치 조합
 
-1. 헤드셋에서 OpenXRFbSceneManager로 공간을 조회한다. 책상 상판처럼 단순한 곳은 분류와 평면 경계를 사용한다. 불규칙한 공간은 GLOBAL_MESH 엔티티에서 삼각형 메시를 얻고 정적 충돌체를 만든다.
-2. 사용자가 가져오기를 선택하면 필요한 평면이나 단순화한 메시만 USB로 보낸다. Mac에서는 별도 읽기 전용 노드로 표시하고 프로젝트 저장은 명시적으로 선택하게 한다.
-3. 기준 앵커에 대한 상대 좌표로 소품을 배치한다. 헤드셋에서 앵커를 다시 찾은 후 배치를 복원한다. 추적을 잃으면 전송을 멈추고 정렬을 다시 확인한다.
-4. 책상 위치를 옮기면 스캔을 갱신한다. 실시간 가림은 Environment Depth로 처리한다. 스캔 메시의 충돌체는 움직이는 물체를 자동으로 따라가지 않는다.
+| 작업 | 설치할 플러그인 |
+| --- | --- |
+| 기존 USB 핫 리로드 | Quest Live |
+| 저장한 `.qlroom`을 열어 3D 편집에 참고 | Quest Live Spatial |
+| Quest에서 스캔 가져오기, 헤드셋에서 배치 | 둘 다 활성화하고 Quest Live 1.1 개발 버전으로 만든 디버그 앱 사용 |
 
-[Godot OpenXR Vendors의 Meta Scene Manager 안내](https://godotvr.github.io/godot_openxr_vendors/manual/meta/scene_manager.html) · [Environment Depth](https://godotvr.github.io/godot_openxr_vendors/manual/meta/environment_depth.html)
+저장소의 `tools/package-addon.sh`는 두 ZIP을 따로 만든다. 필요한 ZIP을 프로젝트 루트에 풀고 프로젝트 설정 → 플러그인에서 켠다. 이 저장소의 샘플은 둘 다 켜져 있다. 기존 에디터가 열려 있었다면 작업을 저장한 뒤 프로젝트를 다시 연다. 코어와 함께 쓰면 Spatial이 기존 6088 연결을 공유한다. Spatial만 사용할 때는 ADB, Quest, Meta SDK가 필요 없다.
+
+## 방을 기준으로 배치하기
+
+1. 샘플의 `sample/main.tscn`을 열고 새 디버그 APK를 한 번 설치한다. Quest에서 공간 데이터 권한을 허용한다. 필요하면 왼쪽 스틱을 눌러 방 스캔을 완료한다.
+2. **Spatial → Quest에서 가져오기**를 누른다. 추적 중인 GLOBAL_MESH의 삼각형을 현재 씬 루트 기준으로 가져온다. 화면에 청록색으로 겹쳐 보이고, 미리보기는 씬에 저장되지 않는다. 가상 큐브를 책상 위에 맞추고 Quest에서 위치를 확인한다.
+3. **헤드셋에서 배치 허용**을 켠다. 샘플 큐브 표면에서 8cm 이내에 그립이나 손가락 핀치를 가져가 잡는다. 주황색 미리보기를 확인하고 놓는다. 위치와 회전이 한 번의 편집으로 적용된다. 실행 취소와 다시 실행이 가능하다. 위치를 유지하려면 씬을 저장한다.
+4. **스캔 파일 저장**을 눌러 프로젝트 밖에 보관한다. 이후 **스캔 열기**로 같은 루트 좌표계의 씬에서 다시 볼 수 있다. **미리보기 지우기**는 디스크 파일을 지우지 않는다.
+
+## 범위와 주의점
+
+- 실제 방은 정적 스냅샷이다. 샘플은 시야에 큐브를 놓기 위해 루트를 이동한다. 앱 포커스 복귀, 시점 재정렬, 씬 재시작 또는 방 변경 후에는 다시 가져온다. 재정렬이 잦으면 프로젝트에서 고정 기준점을 사용한다.
+- 메시가 없는 방에서는 시스템 스캔을 다시 확인한다. 평면 대체, 충돌체 생성, 자동 공간 앵커 정렬, 가구의 실시간 추적은 지원하지 않는다. 정점 20만 개, 삼각형 20만 개가 상한이다.
+- 샘플은 한 번에 큐브 하나를 잡는다. Mac에서 같은 물체를 편집하면 에디터 변경이 우선한다. 연결이 끊기거나 씬을 바꾸면 배치 허용이 해제된다. 가져오기를 시작하면 배치 허용이 꺼진다.
+- 방 파일에는 삼각형과 위치가 들어 있어 실제 공간의 구조를 알 수 있다. 카메라 이미지, 핀 ID, 시맨틱 라벨은 포함하지 않는다. 저장 경로의 클라우드 동기화와 공유 설정을 확인한다. 저장소에서는 `*.qlroom`을 무시하며 샘플 수출 설정에서도 제외한다. 파일은 암호화되지 않는다.
+
+## 다른 프로젝트에 연결하기
+
+씬 루트에서 `Live.attach(self)`로 받은 클라이언트를 보관한다. 방 기능은 루트의 `quest_room_mesh() -> Dictionary`가 `vertices: PackedVector3Array`와 `indices: PackedInt32Array`를 루트 로컬 좌표로 반환해야 한다. 오류는 `{"error": "…"}`로 반환한다. Meta 구현 예시는 저장소의 `sample/spatial.gd`에 있다.
+
+배치 대상은 편집 중인 루트가 소유한 `quest_live` 그룹의 Node3D다. XR 추적 노드와 top-level 노드는 제외한다. 앱에서 클라이언트가 있고 `quest_edit_enabled()`가 참일 때만 잡기 입력을 처리한다. 로컬 변환을 변경한 뒤 잡고 있는 동안 `publish_transform(node, false)`, 놓을 때 `publish_transform(node, true)`를 호출한다. 임의의 게임 애니메이션은 자동으로 전송하지 않는다.
+
+## English quick start
+
+Enable **Quest Live Spatial** to open a local standalone `.qlroom` preview in any 3D scene. For live operations, also enable **Quest Live** from the same development build and rebuild the debug APK once. In the sample, grant spatial permission and complete a room scan. Select **Import from Quest** for a temporary root-relative mesh. Reimport after recentering. **Save scan** writes an unencrypted room file. Keep it outside shared projects. Enable **Allow placement**, grip or pinch near the cube and release to commit one undoable change. Save the scene to persist the placement. The preview itself is excluded from the scene.

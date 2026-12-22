@@ -1,5 +1,7 @@
 # Quest Live · 1.0.0 · Godot 4.8 / macOS
 
+**개발 버전** · [Quest Live Spatial](docs/scene-mesh.md)은 별도 플러그인이다. 저장한 스캔은 단독으로 열 수 있다. Quest에서 방을 가져오거나 샘플 큐브를 배치하려면 새 코어와 디버그 앱도 필요하다. 기존 1.0.0 ZIP에는 포함되지 않는다.
+
 **[Quest Live 1.0.0 플러그인 다운로드 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip.sha256)
 
 기존 프로젝트에서는 ZIP을 프로젝트 루트에 풀고 프로젝트 설정 → 플러그인에서 Quest Live를 켠다. [통합 가이드](docs/integration.md)에 따라 수신기를 연결하고 동기화 대상을 저장한 뒤 디버그 APK를 내보낸다. 샘플은 전체 저장소에만 포함된다. [MIT 라이선스](LICENSE) · [보안 안내](SECURITY.md) · [공간 메시 활용](docs/scene-mesh.md)

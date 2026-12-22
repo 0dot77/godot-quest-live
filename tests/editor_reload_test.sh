@@ -36,6 +36,22 @@ func _test_saved() -> void:
 		get_tree().quit(1)
 		return
 	print("Editor sync Undo/Redo PASS")
+	var spatial = bridge.extension
+	if not spatial or spatial.root != scene:
+		get_tree().quit(1)
+		return
+	var preview := PackedInt32Array([3, 3]).to_byte_array() + PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]).to_byte_array() + PackedInt32Array([0, 1, 2]).to_byte_array()
+	if not spatial.show_room(preview):
+		get_tree().quit(1)
+		return
+	var panel = spatial.placed.get_connections()[0].callable.get_object()
+	panel.editing.button_pressed = true
+	var moved := Transform3D(Basis.IDENTITY, Vector3.RIGHT)
+	spatial._place(["NewBox", node.transform, moved, true])
+	if node.transform != moved or not history.undo() or node.position != Vector3.ZERO or not history.redo() or node.transform != moved:
+		get_tree().quit(1)
+		return
+	print("Spatial placement Undo/Redo PASS")
 	auto_reload.button_pressed = true
 	EditorInterface.save_scene_as(scene.scene_file_path, false)
 	await get_tree().create_timer(0.8).timeout
@@ -50,7 +66,7 @@ func _test_saved() -> void:
 		if item[0] == "0.tscn":
 			scene_text = bytes.slice(offset, offset + item[1]).decompress(item[2], FileAccess.COMPRESSION_ZSTD).get_string_from_utf8()
 		offset += item[1]
-	if not "NewBox" in scene_text:
+	if not "NewBox" in scene_text or "RoomPreview" in scene_text or "RoomPreview" in FileAccess.get_file_as_string(scene.scene_file_path):
 		get_tree().quit(1)
 		return
 	print("Editor save reload PASS")

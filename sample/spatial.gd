@@ -1,6 +1,8 @@
 extends RefCounted
 
 const MARKER = preload("res://sample/marker.tscn")
+const MAX_VERTICES := 200000
+const MAX_INDICES := 600000
 const FILE := "user://quest_live_pins.json"
 var room: Node
 var pins: Node
@@ -50,6 +52,51 @@ func _captured(success: bool) -> void:
 		room.remove_scene_anchors()
 	room.visible = true
 	status = "Room loaded" if room.create_scene_anchors() == OK else "Room unavailable"
+
+## Reads the scanned Global Mesh on demand. Never substitutes planes or bounding boxes.
+func room_mesh(root: Node3D) -> Dictionary:
+	if not room or not active:
+		return {"error": "Room data needs MR on Quest and the spatial data permission"}
+	if not room.are_scene_anchors_created():
+		return {"error": "No room loaded. Click the left stick to scan"}
+	if is_zero_approx(root.global_basis.determinant()):
+		return {"error": "Scene root has zero scale"}
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var found := false
+	for id in room.get_anchor_uuids():
+		var entity = room.get_spatial_entity(id)
+		if not entity or not Array(entity.get_semantic_labels()).any(func(label): return label.to_upper() == "GLOBAL_MESH"):
+			continue
+		found = true
+		var anchor := room.get_anchor_node(id) as XRAnchor3D
+		if not anchor or not anchor.get_has_tracking_data():
+			continue
+		var mesh: Array = entity.get_triangle_mesh()
+		if mesh.size() <= Mesh.ARRAY_INDEX or not mesh[Mesh.ARRAY_VERTEX] is PackedVector3Array or not mesh[Mesh.ARRAY_INDEX] is PackedInt32Array:
+			continue
+		var points: PackedVector3Array = mesh[Mesh.ARRAY_VERTEX]
+		var triangles: PackedInt32Array = mesh[Mesh.ARRAY_INDEX].duplicate()
+		if points.is_empty() or triangles.is_empty():
+			continue
+		if vertices.size() + points.size() > MAX_VERTICES or indices.size() + triangles.size() > MAX_INDICES:
+			return {"error": "Room mesh exceeds %d vertices or %d indices" % [MAX_VERTICES, MAX_INDICES]}
+		if triangles.size() % 3 != 0:
+			return {"error": "Room mesh is invalid"}
+		points = (root.global_transform.affine_inverse() * anchor.global_transform) * points
+		for point in points:
+			if not point.is_finite():
+				return {"error": "Room mesh is invalid"}
+		var base := vertices.size()
+		for i in triangles.size():
+			if triangles[i] < 0 or triangles[i] >= points.size():
+				return {"error": "Room mesh is invalid"}
+			triangles[i] += base
+		vertices.append_array(points)
+		indices.append_array(triangles)
+	if vertices.is_empty():
+		return {"error": "Global Mesh is not tracked or empty. Look around the room and retry" if found else "No Global Mesh yet. Wait for the room to load or scan it again"}
+	return {"vertices": vertices, "indices": indices}
 
 func action(button: StringName, hand: XRController3D) -> void:
 	if not active or not hand:

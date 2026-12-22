@@ -17,3 +17,6 @@ local.properties
 export_credentials.cfg
 android/
 addons/godotopenxrvendors/
+
+# Private Quest room scans
+*.qlroom

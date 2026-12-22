@@ -157,6 +157,7 @@ func _enter_tree() -> void:
 	status = _text(column, "")
 	status.visible = false
 	add_dock(dock)
+	_base().set_meta(&"_quest_live_bridge_v2", bridge)
 	bar = HBoxContainer.new()
 	bar.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	add_control_to_container(CONTAINER_TOOLBAR, bar)
@@ -476,6 +477,7 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	if worker.is_started():
 		worker.wait_to_finish()
+	_base().remove_meta(&"_quest_live_bridge_v2")
 	bridge.server.stop()
 	remove_export_plugin(exporter)
 	remove_control_from_container(CONTAINER_TOOLBAR, bar)

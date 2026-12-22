@@ -96,6 +96,25 @@ var reload_ms := 0
 var started_at := 0
 var rejection := ""
 
+# Optional request/response extension. Each response is bound to one random
+# challenge and its digest is covered by the existing authenticated receipt.
+var extension: RefCounted
+var supports_return := false
+var challenge := ""
+var recipient: RefCounted
+var requested_at := 0
+
+func _return_request(now: int) -> String:
+	if not supports_return or not extension or now - requested_at < 32:
+		return ""
+	var command: Array = extension.command()
+	if command.is_empty():
+		return ""
+	recipient = extension
+	requested_at = now
+	challenge = Crypto.new().generate_random_bytes(24).hex_encode()
+	return "?" + Marshalls.raw_to_base64(var_to_bytes([challenge, command]))
+
 func poll() -> void:
 	if not server.is_listening():
 		return
@@ -106,6 +125,9 @@ func poll() -> void:
 		connections += 1
 		outgoing.clear()
 		capable = false
+		supports_return = false
+		challenge = ""
+		recipient = null
 		offset = 0
 		inflight = ""
 		buffer = ""
@@ -123,18 +145,44 @@ func poll() -> void:
 	if pending_nonce.is_empty():
 		var size := peer.get_available_bytes()
 		if size > 0:
-			buffer += peer.get_string(mini(size, 179))
+			buffer += peer.get_string(mini(size, 100000))
+			if buffer.length() > 99000:
+				peer = null
+				return
 		if buffer.length() < 178:
 			return
 		var request := buffer.left(113)
-		if buffer != request + sign_text("request" + request) + "\n":
+		if buffer.left(178) != request + sign_text("request" + request) + "\n":
 			peer = null
 			return
+		if request[48] == "U":
+			if challenge.is_empty():
+				peer = null
+				return
+			if not buffer.ends_with("\n") or buffer.length() == 178:
+				return
+			var encoded := buffer.substr(178).trim_suffix("\n")
+			if encoded.sha256_text() != request.right(64):
+				peer = null
+				return
+			var response = bytes_to_var(Marshalls.base64_to_raw(encoded))
+			if not response is Array or response.size() != 2 or response[0] != challenge:
+				peer = null
+				return
+			if recipient and recipient == extension:
+				recipient.receive(response[1])
+		else:
+			if buffer.length() != 178:
+				peer = null
+				return
+			supports_return = request.begins_with("QL2:")
+			_receipt(request[48], request.right(64))
+			confirmed = request.right(64) if request[48] in ["+", "Y", "V"] else ""
+			failed = request.right(64) if request[48] in ["-", "N", "W"] else ""
+		challenge = ""
+		recipient = null
 		buffer = ""
 		pending_nonce = request.left(48)
-		_receipt(request[48], request.right(64))
-		confirmed = request.right(64) if request[48] in ["+", "Y", "V"] else ""
-		failed = request.right(64) if request[48] in ["-", "N", "W"] else ""
 		if confirmed == body.sha256_text() and applied_ms < 0:
 			applied_ms = now - changed_at
 		reply_by = now if request[48] in ["C", "R"] and bundle.is_empty() else now + 250
@@ -143,16 +191,18 @@ func poll() -> void:
 	if capable and not bundle.is_empty():
 		payload = _chunk()
 	elif body.is_empty() or body.length() > 130000 or confirmed == body.sha256_text() or failed == body.sha256_text():
-		if now < reply_by:
-			return
-		payload = "="
+		payload = _return_request(now)
+		if payload.is_empty():
+			if now < reply_by:
+				return
+			payload = "="
 	var reply := sign_text(pending_nonce + payload) + payload + "\n"
 	outgoing = reply.to_utf8_buffer()
 	sent_bytes = 0
 	_flush()
 	pending_nonce = ""
 	last_served = now
-	deadline = now + (15000 if payload.begins_with("!") else 1500)
+	deadline = now + (15000 if payload.left(1) in ["!", "?"] else 1500)
 
 # Never block the editor while a sleeping headset stops reading.
 func _flush() -> void:

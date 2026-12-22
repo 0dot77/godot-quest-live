@@ -1,5 +1,7 @@
 # Godot Quest Live · 1.0.0
 
+**Development preview** · [Quest Live Spatial](docs/scene-mesh.md) is packaged separately. Open saved room scans offline or use the new core and debug APK to import a Quest room and place the sample cube from the headset. This feature is outside the 1.0.0 release.
+
 ![Quest Live](docs/store/thumbnail.png)
 
 **[Download Quest Live 1.0.0 for Godot 4.8 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip.sha256)

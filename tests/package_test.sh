@@ -35,6 +35,12 @@ package/unique_name="org.example.secondproject"
 PRESET
 check --import
 grep -q 'quest_live' .godot/editor/project_metadata.cfg
+rm -rf addons/quest_live
+unzip -q "$source_root/build/quest-live-spatial.zip"
+sed -i '' 's|addons/quest_live/|addons/quest_live_spatial/|' project.godot
+check --import
+check --editor --quit-after 10
+unzip -q "$source_root/build/quest-live-addon.zip"
 cd "$source_root"
 cp -R project.godot export_presets.cfg sample tests openxr_action_map.tres "$work/"
 cd "$work"
@@ -44,7 +50,7 @@ check -s tests/generate_model.gd
 check --import
 check --editor --quit-after 40 sample/main.tscn
 check --quit-after 10
-for suite in live adb runtime iteration reload; do
+for suite in live adb runtime iteration reload sample_spatial spatial; do
     check --max-fps 90 -s "tests/${suite}_test.gd"
 done
 tests/editor_reload_test.sh

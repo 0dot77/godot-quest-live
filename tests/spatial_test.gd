@@ -1,0 +1,114 @@
+extends SceneTree
+
+class Fixture extends Node3D:
+	var reads := 0
+	func quest_room_mesh() -> Dictionary:
+		reads += 1
+		var vertices := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.BACK])
+		vertices.resize(12000)
+		return {"vertices": vertices, "indices": PackedInt32Array([0,1,2])}
+
+var host := preload("res://addons/quest_live/server.gd").new()
+var session := preload("res://addons/quest_live_spatial/session.gd").new()
+var client
+var failures := 0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func make_scene() -> Fixture:
+	var scene := Fixture.new()
+	scene.scene_file_path = "res://fixture.tscn"
+	root.add_child(scene)
+	var cube := MeshInstance3D.new()
+	cube.name = "Cube"
+	cube.mesh = BoxMesh.new()
+	scene.add_child(cube)
+	cube.owner = scene
+	cube.add_to_group("quest_live")
+	return scene
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		push_error(label)
+		failures += 1
+
+func pump(n: int) -> void:
+	for i in n:
+		host.sample_motion(session.root)
+		host.poll()
+		session.tick()
+		OS.delay_msec(10)
+		await process_frame
+
+func run() -> void:
+	var scene := make_scene()
+	var device := make_scene()
+	var cube := scene.get_node("Cube") as Node3D
+	var hand := device.get_node("Cube") as Node3D
+	var script := GDScript.new()
+	script.source_code = FileAccess.get_file_as_string("res://addons/quest_live/client.gd.txt")
+	if script.reload() != OK:
+		quit(1)
+		return
+	client = script.new()
+	client.port = 26471
+	client.key = Crypto.new().generate_random_bytes(32)
+	device.add_child(client)
+	session.reset(scene)
+	session.placed.connect(func(node, pose): node.transform = pose)
+	host.extension = session
+	if host.start(client.key, client.port) != OK:
+		quit(1)
+		return
+	host.snapshot(scene)
+	await pump(15)
+	check(host.supports_return and not client.quest_edit_enabled() and not device.reads, "Disabled by default")
+	session.request_room()
+	await pump(50)
+	check(device.reads == 1 and session.data.size() == 144020 and is_instance_valid(session.room), "Multi-chunk mesh " + session.message)
+	var scene_file := PackedScene.new()
+	check(scene_file.pack(scene) == OK and scene_file.get_state().get_node_count() == 2, "Preview is not serialized")
+	var path := "user://fixture.qlroom"
+	check(session.save_room(path), "Save")
+	session.clear_room()
+	check(session.open_room(path), "Offline reopen")
+	DirAccess.remove_absolute(path)
+	var bad := session.data.duplicate()
+	bad.encode_s32(8 + 12000 * 12, -1)
+	check(not session.show_room(bad) and session.room != null, "Reject invalid indices, preserve preview")
+	bad.encode_float(8, NAN)
+	bad.encode_s32(8 + 12000 * 12, 0)
+	check(not session.show_room(bad), "Reject nonfinite points")
+	session.editing = true
+	await pump(12)
+	check(client.quest_edit_enabled(), "Editing enabled")
+	hand.position.x = 1.25
+	client.publish_transform(hand, false)
+	await pump(12)
+	check(is_instance_valid(session.ghost) and cube.position.x == 0, "Preview only while held")
+	client.publish_transform(hand, true)
+	await pump(15)
+	check(cube.position.x == 1.25 and not session.ghost and hand.position.x == 1.25, "Commit on release")
+	hand.position.x = 2
+	client.publish_transform(hand, false)
+	await pump(10)
+	cube.position.x = 3
+	client.publish_transform(hand, true)
+	await pump(30)
+	check(cube.position.x == 3 and hand.position.x == 3, "Concurrent editor change wins")
+	session._place(["../Cube", cube.transform, Transform3D.IDENTITY, true])
+	session._place(["Cube", cube.transform, Transform3D(Basis.IDENTITY, Vector3(NAN, 0, 0)), true])
+	check(cube.position.x == 3, "Reject unsafe edits")
+	session.request_room()
+	session.command()
+	session.cancel()
+	session.receive(["bad", 0, 10, PackedByteArray()])
+	check(session.partial.is_empty() and session.message.is_empty(), "Cancelled requests ignored")
+	host.extension = null
+	await pump(85)
+	check(not client.quest_edit_enabled() and device.reads == 1, "Lease expires")
+	session.reset(null)
+	host.server.stop()
+	print("Spatial loopback failures = ", failures)
+	quit(failures)
