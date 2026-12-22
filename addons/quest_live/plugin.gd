@@ -2,6 +2,7 @@
 extends EditorPlugin
 
 const SAMPLE := "org.godotengine.questlive"
+var emblem: Control
 var details: Label
 var selection_info: Label
 var enable_button: Button
@@ -48,36 +49,47 @@ func _enter_tree() -> void:
 	column.add_theme_constant_override("separation", roundi(9 * scale))
 	margin.add_child(column)
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("112b38")
-	style.set_corner_radius_all(roundi(6 * scale))
-	style.set_content_margin_all(12 * scale)
+	var style := _surface(Color("102637"), 10, 11)
+	style.set_border_width_all(maxi(1, roundi(scale)))
+	style.border_color = Color("24495a")
 	panel.add_theme_stylebox_override("panel", style)
 	column.add_child(panel)
-	var summary := VBoxContainer.new()
-	panel.add_child(summary)
 	var row := HBoxContainer.new()
-	summary.add_child(row)
-	var dot := TextureRect.new()
-	dot.texture = _icon("PlayScene")
-	dot.modulate = Color("85e8ce")
-	dot.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	row.add_child(dot)
-	live = _text(row, "")
+	row.add_theme_constant_override("separation", roundi(10 * scale))
+	panel.add_child(row)
+	emblem = Control.new()
+	emblem.custom_minimum_size = Vector2(35, 35) * scale
+	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	emblem.draw.connect(_draw_emblem)
+	row.add_child(emblem)
+	var summary := VBoxContainer.new()
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(summary)
+	live = _text(summary, "")
 	live.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	live.add_theme_color_override("font_color", Color("92f5db"))
 	live.add_theme_font_override("font", _base().get_theme_font("bold", "EditorFonts"))
 	details = _text(summary, "")
-	details.add_theme_color_override("font_color", Color("c2d7df"))
+	details.add_theme_color_override("font_color", Color("b3cad6"))
+	_small(details)
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(tabs)
+	tabs.add_theme_stylebox_override("panel", _surface(Color.TRANSPARENT, 0, 0))
+	tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
+	for state in ["selected", "hovered", "unselected"]:
+		var selected: bool = state == "selected"
+		var tab_style := _surface(Color("23615e") if selected else Color("142638") if state == "hovered" else Color("1a2e3d"), 5, 6)
+		tab_style.content_margin_left = 16 * scale
+		tab_style.content_margin_right = 16 * scale
+		tabs.add_theme_stylebox_override("tab_" + state, tab_style)
+		tabs.add_theme_color_override("font_" + state + "_color", Color("cafff0") if selected else Color("bfd0da"))
 	box = _page(tabs, _tr("Live", "라이브"))
 	_heading(_tr("Quest device", "Quest 기기"))
 	var run := _action(box, _tr("Run on Quest", "Quest에서 실행"), _device.bind(true), "Play")
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
 		var fill := StyleBoxFlat.new()
-		fill.set_corner_radius_all(roundi(4 * scale))
+		fill.set_corner_radius_all(roundi(7 * scale))
 		fill.set_content_margin_all(7 * scale)
 		fill.bg_color = {"normal": Color("80e3cf"), "hover": Color("a8f4df")}.get(state, Color("56c5b5"))
 		run.add_theme_stylebox_override(state, fill)
@@ -86,10 +98,10 @@ func _enter_tree() -> void:
 		run.add_theme_color_override("icon" + suffix + "_color", Color("0c2933"))
 	run.add_theme_font_override("font", _base().get_theme_font("bold", "EditorFonts"))
 	_action(box, _tr("Reconnect USB", "USB 재연결"), _device.bind(false, true), "Reload")
-	_text(box, _tr("Run restarts the app. Reconnect keeps it running.", "실행하면 앱이 다시 시작됩니다. 재연결하면 현재 실행을 유지합니다."))
+	_hint(_tr("Run restarts the app. Reconnect keeps it running.", "실행하면 앱이 다시 시작됩니다. 재연결하면 현재 실행을 유지합니다."))
 	box.add_child(HSeparator.new())
 	_heading(_tr("Scene sync", "씬 동기화"))
-	selection_info = _text(box, "")
+	selection_info = _hint("")
 	var actions := HBoxContainer.new()
 	box.add_child(actions)
 	enable_button = _button(actions, _tr("Sync", "동기화"), _mark_selected.bind(true), "Add")
@@ -106,7 +118,7 @@ func _enter_tree() -> void:
 	_action(box, _tr("Check connection", "ADB 연결 확인"), _device.bind(false), "Search")
 	if FileAccess.file_exists("res://sample/main.tscn") and _package_default() == SAMPLE:
 		_action(box, _tr("Install & run sample", "샘플 설치 및 실행"), _install, "ArrowDown")
-	_text(box, _tr("Install a debug APK once. Rebuild after changing sync groups, permissions or native plugins.", "디버그 APK를 한 번 설치하세요. 동기화 그룹·권한·네이티브 플러그인 변경 후에는 다시 빌드하세요."))
+	_hint(_tr("Install a debug APK once. Rebuild after changing sync groups, permissions or native plugins.", "디버그 APK를 한 번 설치하세요. 동기화 그룹·권한·네이티브 플러그인 변경 후에는 다시 빌드하세요."))
 	box.add_child(HSeparator.new())
 	_heading("PippinVR · OpenXR")
 	var vr := VR.status()
@@ -121,9 +133,35 @@ func _enter_tree() -> void:
 	_button(bar, "VR Preview", _preview, "XROrigin3D").tooltip_text = _tr("Experimental Mac preview with PippinVR", "PippinVR을 사용하는 실험적 Mac 미리보기")
 	_action(bar, "MR Device", _device.bind(true), "Android").tooltip_text = _tr("Restart the installed Quest app", "설치된 Quest 앱 재시작")
 	if bridge.start(exporter.key) != OK:
+		live.add_theme_color_override("font_color", Color("ffc28e"))
 		live.text = _tr("Sync unavailable", "동기화 중지")
 		details.text = _tr("Port 6088 is in use. Close the other editor.", "6088 포트가 사용 중입니다. 다른 에디터를 닫으세요.")
 	_refresh_selection()
+
+func _surface(color: Color, radius: int, padding: int) -> StyleBoxFlat:
+	var scale := EditorInterface.get_editor_scale()
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(roundi(radius * scale))
+	style.set_content_margin_all(padding * scale)
+	return style
+
+func _draw_emblem() -> void:
+	emblem.draw_set_transform(Vector2.ZERO, 0, emblem.size / 36.0)
+	emblem.draw_colored_polygon(PackedVector2Array([Vector2(18, 0), Vector2(34, 9), Vector2(18, 18), Vector2(2, 9)]), Color("9df7df"))
+	emblem.draw_colored_polygon(PackedVector2Array([Vector2(2, 11), Vector2(17, 20), Vector2(17, 36), Vector2(2, 27)]), Color("24b8af"))
+	emblem.draw_colored_polygon(PackedVector2Array([Vector2(34, 11), Vector2(19, 20), Vector2(19, 36), Vector2(34, 27)]), Color("167577"))
+	emblem.draw_circle(Vector2(31, 29), 6, Color("102637"), true, -1, true)
+	emblem.draw_circle(Vector2(31, 29), 4, live.get_theme_color("font_color"), true, -1, true)
+
+func _small(label: Label) -> void:
+	label.add_theme_font_size_override("font_size", roundi(_base().get_theme_font_size("font_size", "Label") * 0.9))
+
+func _hint(value: String) -> Label:
+	var label := _text(box, value)
+	_small(label)
+	label.modulate.a = 0.82
+	return label
 
 func _base() -> Control:
 	return EditorInterface.get_base_control()
@@ -182,7 +220,7 @@ func _action(parent: Control, title: String, action: Callable, icon: String) -> 
 	return button
 
 func _field(id: String, title: String, initial: String) -> LineEdit:
-	_text(box, title)
+	_hint(title)
 	var field := LineEdit.new()
 	field.text = settings.get_project_metadata("quest_live", id, initial)
 	field.text_changed.connect(func(value): settings.set_project_metadata("quest_live", id, value))
@@ -289,7 +327,7 @@ func _process(delta: float) -> void:
 	var recent := bridge.last_served > 0 and Time.get_ticks_msec() - bridge.last_served < 2000
 	var scripts: int = bridge.state[2].size() if bridge.state.size() == 3 else 0
 	var info := _tr("Nodes  %d    Scripts  %d", "노드 %d개 · 스크립트 %d개") % [bridge.tracked.size(), scripts]
-	var color := Color("c2d7df")
+	var color := Color("ffc28e")
 	details.text = info
 	if bridge.problem:
 		live.text = _tr("Sync paused", "동기화 일시 중지")
@@ -311,7 +349,9 @@ func _process(delta: float) -> void:
 			details.text += "  ·  %d ms" % bridge.applied_ms
 	else:
 		live.text = _tr("Syncing…", "적용 중…")
-	live.add_theme_color_override("font_color", color)
+	if live.get_theme_color("font_color") != color:
+		live.add_theme_color_override("font_color", color)
+		emblem.queue_redraw()
 
 func _exit_tree() -> void:
 	if worker.is_started():

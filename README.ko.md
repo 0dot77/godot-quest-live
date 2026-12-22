@@ -9,6 +9,14 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 "$G" --path . --xr-mode off
 ```
 
+## 도크 사용법
+
+| 설정 | 라이브 |
+|---|---|
+| <img src="docs/store/setup-ko.png" width="272" alt="패키지 ID와 ADB 연결 확인"> | <img src="docs/store/live-ko.png" width="272" alt="Quest에서 실행과 USB 재연결"> |
+
+처음에는 **설정 → ADB 연결 확인**으로 기기를 찾는다. 디버그 앱을 설치했다면 **라이브 → Quest에서 실행**을 누른다. 작업 도중 케이블만 다시 연결했다면 **USB 재연결**을 눌러 앱 상태를 유지한다. 로고 옆의 주황색 ‘앱 연결 대기’는 아직 앱의 응답을 기다리는 상태다. 연결 후에는 민트색 ‘USB 연결됨’과 최근 변경 확인 시간이 표시된다.
+
 ## 준비된 Mac에서 바로 테스트
 
 1. Quest 개발자 모드에서 USB 데이터 케이블을 연결하고 기기 안에서 디버깅을 허용한다. USB Direct 연결은 해제해 둔다.
