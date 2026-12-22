@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+godot=${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+tools/package-addon.sh
+archive=build/quest-live-addon.zip
+unzip -Z1 "$archive" > "$work/files"
+if grep -Ev '^addons/quest_live/' "$work/files" || grep -Ei '\.(apk|key|so|aar|keystore|jks|dylib)$|(^|/)\.\./' "$work/files"; then exit 1; fi
+unzip -q "$archive" -d "$work"
+test -s "$work/addons/quest_live/LICENSE"
+source_root="$PWD"
+cd "$work"
+check() {
+    "$godot" --headless --xr-mode off "$@" 2>&1 | tee run.log
+    if grep -Eq 'SCRIPT ERROR|Failed to load script|Failed to load plugin' run.log; then exit 1; fi
+}
+cat > project.godot <<'PROJECT'
+config_version=5
+[application]
+config/name="Empty Quest Live project"
+[editor_plugins]
+enabled=PackedStringArray("res://addons/quest_live/plugin.cfg")
+PROJECT
+check --import
+grep -q 'quest_live' .godot/editor/project_metadata.cfg
+cd "$source_root"
+cp -R project.godot export_presets.cfg sample tests openxr_action_map.tres "$work/"
+cd "$work"
+check --import
+check --editor --quit-after 40 sample/main.tscn
+for suite in live adb runtime iteration; do
+    check --max-fps 90 -s "tests/${suite}_test.gd"
+done
+tests/export_test.sh
+echo "Packaged addon PASS"

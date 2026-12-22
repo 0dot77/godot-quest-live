@@ -4,7 +4,7 @@ Use a trusted project. The debug app can execute GDScript supplied by its editor
 
 ## Add the plugin
 
-1. Copy `addons/quest_live` to the project, enable Quest Live under Project Settings → Plugins and open the scene you will run. Copy the launcher and status script from `tools` for PippinVR. Set the Android package ID in the dock.
+1. Extract the ZIP into your project root and enable Quest Live under Project Settings → Plugins. Open the scene you will run. Check the package ID in Setup. The dock reads the first Android preset on first use. Replace placeholders with the actual package ID. Optional PippinVR preview on macOS requires launching the editor via `bash addons/quest_live/tools/vr-editor.sh` from the project root. The native USB path does not need PippinVR.
 2. Call the following from the running scene root once. Keep the runtime directory in the export. Close any other editor using TCP 6088.
 
 ```gdscript
@@ -12,7 +12,7 @@ func _ready() -> void:
     preload("res://addons/quest_live/runtime/live.gd").attach(self)
 ```
 
-3. Select scene-owned Node3D nodes, press **선택한 3D 노드 동기화** and save the scene. This adds the persistent group `quest_live`. Keep XR origins, tracked controllers and cameras outside it. The dock also has a removal button. Both actions support Undo.
+3. Select scene-owned Node3D nodes, press **Live → Sync** and save the scene. This adds the persistent group `quest_live`. Keep XR origins, tracked controllers and cameras outside it. The dock also has a removal button. Both actions support Undo.
 4. Export an Android debug APK with internet permission. Install it via ADB. The dock installation button is for the bundled sample package only. Run MR Device to start your installed app and restore USB forwarding. Open the matching scene in the editor. Port 6088 carries the live edits. The debugger and file server are optional.
 5. Edit local transform, visibility, StandardMaterial3D override albedo, Light3D color or energy, or Label3D text. The receiver changes only fields whose editor value changed. It duplicates the material on first update so other meshes retain their colors.
 
@@ -33,5 +33,5 @@ Save the behavior file to send a replacement. Use a zero-argument constructor an
 
 - The scene path, node names, target groups, metadata and script dependencies must exist in the installed build. Adding or renaming nodes, changing membership, updating native libraries, or changing permissions requires another export. New scene topology is outside this protocol.
 - A snapshot is limited to 130,000 Base64 characters. A mismatch rejects the batch. Reopen the corresponding scene or rebuild if configuration has changed. The dock measures receipt of the target, before interpolation finishes. The editor samples tracked transforms each frame and checks script files and other properties every 150 ms. A persistent authenticated connection holds one request until a change or a 250 ms heartbeat. The client interpolates ordinary transform updates for 45 ms. Initial placement, position jumps over 1 m, and mirrored or singular transforms are assigned directly. Stop any connected headset client before running the separate packaged client test on the same port.
-- On cable reconnection use **앱 유지 · USB 재연결**. MR Device restarts the process. A regenerated project key or updated receiver needs one new debug install.
+- On cable reconnection use **Reconnect USB**. MR Device restarts the process. A regenerated project key or updated receiver needs one new debug install.
 - For release, use a non-debug export. Check that `quest_live.key` and `quest_live.client` are absent. Do not include the raw client text through custom non-resource filters.

@@ -19,7 +19,11 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
-PROJECT="${QUEST_LIVE_PROJECT:-$(dirname "$here")}"
+root="$(dirname "$here")"
+if [[ "$root" == */addons/quest_live ]]; then
+	root="$(cd "$root/../.." && pwd)"
+fi
+PROJECT="${QUEST_LIVE_PROJECT:-$root}"
 PIPPINVR_APP="${PIPPINVR_APP:-/Applications/PippinVR.app}"
 NEWT_STATE_DIR="${NEWT_STATE_DIR:-$HOME/Library/Application Support/Newt}"
 DRIVER="${QUEST_LIVE_RENDERING_DRIVER-vulkan}"

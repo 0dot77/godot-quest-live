@@ -67,7 +67,7 @@ func snapshot(root: Node) -> void:
 		if target.has_meta("quest_script"):
 			var file := String(target.get_meta("quest_script"))
 			if not file.begins_with("res://") or file != file.simplify_path() or not file.ends_with(".gd") or not FileAccess.file_exists(file):
-				problem = "스크립트 경로 확인 · " + path
+				problem = "Invalid script path · " + path
 				return
 			scripts[path] = [file, FileAccess.get_file_as_string(file)]
 	if nodes.is_empty() and scripts.is_empty():
@@ -76,7 +76,7 @@ func snapshot(root: Node) -> void:
 	state = [root.scene_file_path, nodes, scripts]
 	body = Marshalls.raw_to_base64(var_to_bytes(state))
 	if body.length() > 130000:
-		problem = "동기화 용량 초과 · 대상 수를 줄이세요"
+		problem = "Sync limit exceeded. Select fewer nodes."
 		body = ""
 	if body != previous:
 		changed_at = Time.get_ticks_msec()

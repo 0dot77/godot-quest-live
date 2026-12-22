@@ -1,8 +1,16 @@
-# Godot Quest Live · 1.0.0-dev
+# Godot Quest Live · 0.9.0-beta.1
+
+![Quest Live](docs/store/thumbnail.png)
 
 [한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
 
 An experimental Godot 4.8 editor plugin for iterating on Quest from a Mac. The goal is to keep the headset on and the XR session running while editing a scene and its code. **Quest 3 acknowledged 40/40 native USB edits in one app process.** See the [hardware results](docs/compatibility.md) for scope and remaining visual checks. The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
+
+## Install in an existing project
+
+Extract the addon ZIP into the project root. Enable **Quest Live** under Project Settings → Plugins. Follow the [integration guide](docs/integration.md) to attach the debug client and mark nodes **before** the first Android export. Use **Setup** for ADB and the package ID, then **Live** to run or reconnect. Reconnect preserves the running session. [View the dock](docs/store/live.png).
+
+The ZIP contains only the addon. For the sample, use the full repository. Read the [security notes](SECURITY.md) before enabling code updates.
 
 ## Start locally
 
@@ -55,4 +63,4 @@ tests/vr_launcher_test.sh
 tests/export_test.sh
 ```
 
-The last check builds Android data ZIPs only. Run `tools/check-apk.sh` after a debug export to check the actual package. See the [release checklist](docs/release.md) for licensing and publication plans. No license has been granted for the original code yet.
+The last check builds Android data ZIPs only. Run `tools/check-apk.sh` after a debug export to check the actual package. See the [release checklist](docs/release.md) for licensing and publication plans. Original code and sample are available under the [MIT license](LICENSE). Run `tests/package_test.sh` to test a fresh ZIP install on macOS.

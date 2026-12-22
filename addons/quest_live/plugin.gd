@@ -1,6 +1,13 @@
 @tool
 extends EditorPlugin
 
+const SAMPLE := "org.godotengine.questlive"
+var details: Label
+var selection_info: Label
+var enable_button: Button
+var disable_button: Button
+var korean := false
+var device_actions: Array[Button] = []
 const VR = preload("vr.gd")
 const ADB = preload("adb.gd")
 var bridge := preload("server.gd").new()
@@ -27,56 +34,181 @@ func _enter_tree() -> void:
 	add_export_plugin(exporter)
 	dock = EditorDock.new()
 	dock.title = "Quest Live"
+	dock.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	dock.layout_key = "QuestLive"
 	dock.default_slot = EditorDock.DOCK_SLOT_RIGHT_BL
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	dock.add_child(scroll)
-	box = VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(box)
+	var scale := EditorInterface.get_editor_scale()
+	korean = TranslationServer.get_tool_locale().begins_with("ko")
+	dock.dock_icon = _icon("XROrigin3D")
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, roundi(8 * scale))
+	dock.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", roundi(9 * scale))
+	margin.add_child(column)
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("112b38")
+	style.set_corner_radius_all(roundi(6 * scale))
+	style.set_content_margin_all(12 * scale)
+	panel.add_theme_stylebox_override("panel", style)
+	column.add_child(panel)
+	var summary := VBoxContainer.new()
+	panel.add_child(summary)
+	var row := HBoxContainer.new()
+	summary.add_child(row)
+	var dot := TextureRect.new()
+	dot.texture = _icon("PlayScene")
+	dot.modulate = Color("85e8ce")
+	dot.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	row.add_child(dot)
+	live = _text(row, "")
+	live.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	live.add_theme_color_override("font_color", Color("92f5db"))
+	live.add_theme_font_override("font", _base().get_theme_font("bold", "EditorFonts"))
+	details = _text(summary, "")
+	details.add_theme_color_override("font_color", Color("c2d7df"))
+	var tabs := TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(tabs)
+	box = _page(tabs, _tr("Live", "라이브"))
+	_heading(_tr("Quest device", "Quest 기기"))
+	var run := _action(box, _tr("Run on Quest", "Quest에서 실행"), _device.bind(true), "Play")
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var fill := StyleBoxFlat.new()
+		fill.set_corner_radius_all(roundi(4 * scale))
+		fill.set_content_margin_all(7 * scale)
+		fill.bg_color = {"normal": Color("80e3cf"), "hover": Color("a8f4df")}.get(state, Color("56c5b5"))
+		run.add_theme_stylebox_override(state, fill)
+		var suffix: String = "" if state == "normal" else "_" + state
+		run.add_theme_color_override("font" + suffix + "_color", Color("0c2933"))
+		run.add_theme_color_override("icon" + suffix + "_color", Color("0c2933"))
+	run.add_theme_font_override("font", _base().get_theme_font("bold", "EditorFonts"))
+	_action(box, _tr("Reconnect USB", "USB 재연결"), _device.bind(false, true), "Reload")
+	_text(box, _tr("Run restarts the app. Reconnect keeps it running.", "실행하면 앱이 다시 시작됩니다. 재연결하면 현재 실행을 유지합니다."))
+	box.add_child(HSeparator.new())
+	_heading(_tr("Scene sync", "씬 동기화"))
+	selection_info = _text(box, "")
+	var actions := HBoxContainer.new()
+	box.add_child(actions)
+	enable_button = _button(actions, _tr("Sync", "동기화"), _mark_selected.bind(true), "Add")
+	disable_button = _button(actions, _tr("Remove", "해제"), _mark_selected.bind(false), "ZoomLess")
+	disable_button.tooltip_text = _tr("Stop syncing the selected nodes. Nodes stay in your scene.", "선택한 노드를 씬에 남겨두고 동기화만 해제합니다.")
+	box = _page(tabs, _tr("Setup", "설정"))
+	_heading(_tr("Android build", "Android 빌드"))
+	package_id = _field("package", _tr("Package ID", "패키지 ID"), _package_default())
+	serial = _field("serial", _tr("Device serial", "기기 시리얼"), "")
+	serial.placeholder_text = _tr("Auto · one device", "한 대 연결 시 자동")
+	serial.secret = true
+	path = _field("adb", _tr("ADB executable", "ADB 실행 파일"), "")
+	path.placeholder_text = _tr("Auto-detect", "자동 탐색")
+	_action(box, _tr("Check connection", "ADB 연결 확인"), _device.bind(false), "Search")
+	if FileAccess.file_exists("res://sample/main.tscn") and _package_default() == SAMPLE:
+		_action(box, _tr("Install & run sample", "샘플 설치 및 실행"), _install, "ArrowDown")
+	_text(box, _tr("Install a debug APK once. Rebuild after changing sync groups, permissions or native plugins.", "디버그 APK를 한 번 설치하세요. 동기화 그룹·권한·네이티브 플러그인 변경 후에는 다시 빌드하세요."))
+	box.add_child(HSeparator.new())
+	_heading("PippinVR · OpenXR")
+	var vr := VR.status()
+	var runtime := _text(box, _tr("Runtime configured", "런타임 설정됨") if vr.ok else _tr("Optional · launch with vr-editor.sh", "선택 사항 · vr-editor.sh로 실행"))
+	runtime.tooltip_text = vr.message
+	status = _text(column, "")
+	status.visible = false
 	add_dock(dock)
 	bar = HBoxContainer.new()
+	bar.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	add_control_to_container(CONTAINER_TOOLBAR, bar)
-	_button(bar, "VR Preview", _preview)
-	_button(bar, "MR Device", _device.bind(true))
-	_label("USB Direct · OpenXR")
-	_label(VR.status().message)
-	box.add_child(HSeparator.new())
-	path = _field("adb", "ADB 실행 파일 · 비우면 자동 탐색", "")
-	serial = _field("serial", "Quest 시리얼 · 여러 기기 연결 시", "")
-	package_id = _field("package", "Android 패키지 ID", "org.godotengine.questlive")
-	_button(box, "최초 APK 설치 및 실행", _install)
-	_button(box, "앱 유지 · USB 재연결", _device.bind(false, true))
-	_button(box, "ADB 연결 확인", _device.bind(false))
-	status = _label("MR Device는 설치된 앱을 재시작합니다.")
-	live = _label("")
-	_button(box, "선택한 3D 노드 동기화", _mark_selected.bind(true))
-	_button(box, "선택한 노드 동기화 해제", _mark_selected.bind(false))
-	_label("네이티브 플러그인·권한 변경 시 APK 재빌드 필요")
+	_button(bar, "VR Preview", _preview, "XROrigin3D").tooltip_text = _tr("Experimental Mac preview with PippinVR", "PippinVR을 사용하는 실험적 Mac 미리보기")
+	_action(bar, "MR Device", _device.bind(true), "Android").tooltip_text = _tr("Restart the installed Quest app", "설치된 Quest 앱 재시작")
 	if bridge.start(exporter.key) != OK:
-		live.text = "6088 포트 사용 중 · 동기화 중지"
+		live.text = _tr("Sync unavailable", "동기화 중지")
+		details.text = _tr("Port 6088 is in use. Close the other editor.", "6088 포트가 사용 중입니다. 다른 에디터를 닫으세요.")
+	_refresh_selection()
 
-func _button(parent: Control, title: String, action: Callable) -> void:
-	var button := Button.new()
-	button.text = title
-	button.pressed.connect(action)
-	parent.add_child(button)
+func _base() -> Control:
+	return EditorInterface.get_base_control()
 
-func _label(value: String) -> Label:
+func _icon(id: String) -> Texture2D:
+	return _base().get_theme_icon(id, "EditorIcons")
+
+func _tr(en: String, ko: String) -> String:
+	return ko if korean else en
+
+func _package_default() -> String:
+	var preset := ConfigFile.new()
+	if FileAccess.file_exists("res://export_presets.cfg") and preset.load("res://export_presets.cfg") == OK:
+		for section in preset.get_sections():
+			if preset.get_value(section, "platform", "") == "Android":
+				var id := str(preset.get_value(section + ".options", "package/unique_name", ""))
+				return id if not "$" in id else ""
+	return ""
+
+func _page(tabs: TabContainer, title: String) -> VBoxContainer:
+	var page := ScrollContainer.new()
+	page.name = title
+	page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(page)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", roundi(7 * EditorInterface.get_editor_scale()))
+	page.add_child(list)
+	return list
+
+func _text(parent: Control, value: String) -> Label:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = value
-	box.add_child(label)
+	parent.add_child(label)
 	return label
 
+func _heading(value: String) -> void:
+	var label := _text(box, value)
+	label.add_theme_font_override("font", _base().get_theme_font("bold", "EditorFonts"))
+
+func _button(parent: Control, title: String, action: Callable, icon: String) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.icon = _icon(icon)
+	button.pressed.connect(action)
+	if parent != bar:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = 31 * EditorInterface.get_editor_scale()
+	parent.add_child(button)
+	return button
+
+func _action(parent: Control, title: String, action: Callable, icon: String) -> Button:
+	var button := _button(parent, title, action, icon)
+	device_actions.append(button)
+	return button
+
 func _field(id: String, title: String, initial: String) -> LineEdit:
-	_label(title)
+	_text(box, title)
 	var field := LineEdit.new()
 	field.text = settings.get_project_metadata("quest_live", id, initial)
 	field.text_changed.connect(func(value): settings.set_project_metadata("quest_live", id, value))
 	box.add_child(field)
 	return field
+
+func _notice(value: String, error := false) -> void:
+	status.visible = not value.is_empty()
+	status.text = value.left(180)
+	status.tooltip_text = value
+	status.remove_theme_color_override("font_color")
+	if error:
+		status.add_theme_color_override("font_color", _base().get_theme_color("error_color", "Editor"))
+
+func _refresh_selection() -> void:
+	var root := EditorInterface.get_edited_scene_root()
+	var count := 0
+	var marked := 0
+	for node in EditorInterface.get_selection().get_selected_nodes():
+		if node is Node3D and (node == root or node.owner == root):
+			count += 1
+			if node.is_in_group("quest_live"):
+				marked += 1
+	enable_button.disabled = count == marked
+	disable_button.disabled = marked == 0
+	selection_info.text = _tr("Select a 3D node in the scene tree.", "씬 트리에서 3D 노드를 선택하세요.") if count == 0 else _tr("%d selected · %d synced", "%d개 선택 · %d개 동기화") % [count, marked]
 
 func _mark_selected(enabled: bool) -> void:
 	var root := EditorInterface.get_edited_scene_root()
@@ -85,10 +217,10 @@ func _mark_selected(enabled: bool) -> void:
 		if node is Node3D and (node == root or node.owner == root) and node.is_in_group("quest_live") != enabled:
 			changes.append(node)
 	if changes.is_empty():
-		status.text = "현재 씬에서 변경할 Node3D를 선택하세요."
+		_notice(_tr("Select a node in this scene.", "현재 씬에서 노드를 선택하세요."))
 		return
 	var undo := get_undo_redo()
-	undo.create_action("Quest Live · 대상 변경")
+	undo.create_action(_tr("Quest Live · Update targets", "Quest Live · 대상 변경"))
 	for node in changes:
 		if enabled:
 			undo.add_do_method(node, "add_to_group", "quest_live", true)
@@ -97,7 +229,7 @@ func _mark_selected(enabled: bool) -> void:
 			undo.add_do_method(node, "remove_from_group", "quest_live")
 			undo.add_undo_method(node, "add_to_group", "quest_live", true)
 	undo.commit_action()
-	status.text = "%d개 대상 변경 · 저장 후 APK에 처음 반영하세요." % changes.size()
+	_notice(_tr("Changed %d nodes. Save and rebuild the APK.", "%d개 대상 변경 · 저장 후 APK를 다시 빌드하세요.") % changes.size())
 
 func _preview() -> void:
 	var result := VR.status()
@@ -105,21 +237,22 @@ func _preview() -> void:
 		EditorInterface.play_main_scene()
 	else:
 		dock.make_visible()
-		status.text = result.message
+		_notice(_tr("Start the editor with vr-editor.sh for VR Preview.", "VR 미리보기는 vr-editor.sh로 에디터를 실행하세요."), true)
+		status.tooltip_text = result.message
 
 func _install() -> void:
-	if package_id.text.strip_edges() != "org.godotengine.questlive":
-		status.text = "샘플 APK 패키지 ID를 확인하세요."
+	if package_id.text.strip_edges() != SAMPLE:
+		_notice(_tr("Check the sample package ID.", "샘플 패키지 ID를 확인하세요."), true)
 		return
 	var apk := ProjectSettings.globalize_path("res://build/quest.apk")
 	var zip := ZIPReader.new()
 	if zip.open(apk) != OK:
-		status.text = "build/quest.apk 디버그 빌드가 필요합니다."
+		_notice(_tr("Export a debug APK to build/quest.apk.", "build/quest.apk 디버그 빌드가 필요합니다."), true)
 		return
 	var matches := zip.read_file("assets/quest_live.key") == exporter.key and zip.read_file("assets/quest_live.client") == FileAccess.get_file_as_bytes(exporter.CLIENT)
 	zip.close()
 	if not matches:
-		status.text = "키 또는 수신기가 변경되었습니다. APK를 다시 빌드하세요."
+		_notice(_tr("Key or client changed. Rebuild the APK.", "키 또는 수신기 변경 · APK를 다시 빌드하세요."), true)
 		return
 	_device(true, false, apk)
 
@@ -127,31 +260,58 @@ func _device(launch: bool, reconnect: bool = false, apk: String = "") -> void:
 	dock.make_visible()
 	if worker.is_started():
 		return
-	status.text = "ADB 확인 중…"
+	_notice(_tr("Checking ADB…", "ADB 확인 중…"))
 	if worker.start(ADB.run.bind(path.text, serial.text, package_id.text, launch, reconnect, apk)) != OK:
-		status.text = "ADB 작업 시작 실패"
+		_notice(_tr("Could not start ADB.", "ADB 작업 시작 실패"), true)
+	else:
+		for button in device_actions:
+			button.disabled = true
 
 func _process(delta: float) -> void:
+	if not is_instance_valid(details):
+		return
 	if worker.is_started() and not worker.is_alive():
 		var result: Dictionary = worker.wait_to_finish()
-		status.text = result.message
-	bridge.sample_motion(EditorInterface.get_edited_scene_root())
+		for button in device_actions:
+			button.disabled = false
+		_notice(result.message, not result.ok)
+	var root := EditorInterface.get_edited_scene_root()
+	bridge.sample_motion(root)
 	bridge.poll()
 	elapsed += delta
-	if elapsed >= 0.15 and bridge.server.is_listening():
-		elapsed = 0.0
-		bridge.snapshot(EditorInterface.get_edited_scene_root())
-		if bridge.problem:
-			live.text = bridge.problem
-		elif bridge.last_served and Time.get_ticks_msec() - bridge.last_served < 2000:
-			if bridge.confirmed == bridge.body.sha256_text():
-				live.text = "USB · 적용 확인 (%d ms)" % bridge.applied_ms
-			elif bridge.failed == bridge.body.sha256_text():
-				live.text = "씬 또는 코드 불일치 · 기존 동작 유지"
-			else:
-				live.text = "USB · 적용 대기"
-		else:
-			live.text = "quest_live 그룹이 있는 씬 열기" if bridge.body.is_empty() else "USB · 앱 연결 대기"
+	if elapsed < 0.15:
+		return
+	elapsed = 0.0
+	_refresh_selection()
+	if not bridge.server.is_listening():
+		return
+	bridge.snapshot(root)
+	var recent := bridge.last_served > 0 and Time.get_ticks_msec() - bridge.last_served < 2000
+	var scripts: int = bridge.state[2].size() if bridge.state.size() == 3 else 0
+	var info := _tr("Nodes  %d    Scripts  %d", "노드 %d개 · 스크립트 %d개") % [bridge.tracked.size(), scripts]
+	var color := Color("c2d7df")
+	details.text = info
+	if bridge.problem:
+		live.text = _tr("Sync paused", "동기화 일시 중지")
+		details.text = bridge.problem
+		color = Color("ffc285")
+	elif bridge.body.is_empty():
+		live.text = _tr("No targets", "동기화 대상 없음")
+		details.text = _tr("Open a saved scene and add nodes.", "저장한 씬을 열고 노드를 추가하세요.")
+	elif not recent:
+		live.text = _tr("Waiting for app", "앱 연결 대기")
+	elif bridge.failed == bridge.body.sha256_text():
+		live.text = _tr("Edit rejected", "변경 거부됨")
+		details.text = _tr("Check scene paths and script signatures.", "씬 경로와 스크립트 함수를 확인하세요.")
+		color = Color("ffc285")
+	elif bridge.confirmed == bridge.body.sha256_text():
+		live.text = _tr("Live · USB", "USB 연결됨")
+		color = Color("92f5db")
+		if bridge.applied_ms >= 0:
+			details.text += "  ·  %d ms" % bridge.applied_ms
+	else:
+		live.text = _tr("Syncing…", "적용 중…")
+	live.add_theme_color_override("font_color", color)
 
 func _exit_tree() -> void:
 	if worker.is_started():

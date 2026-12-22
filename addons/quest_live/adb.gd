@@ -39,9 +39,9 @@ static func run(adb_path: String, serial: String, package: String, launch: bool,
 			return _result(false, "No ready ADB device. Connect the Quest and approve USB debugging.")
 	var state: String = states.get(serial, "disconnected")
 	if state != "device":
-		return _result(false, "ADB device %s is %s. Check the connection and USB debugging approval." % [serial, state])
+		return _result(false, "Device is %s. Check USB debugging approval." % state)
 	if not launch and not reconnect:
-		return _result(true, "ADB device %s is ready." % serial)
+		return _result(true, "ADB device ready.")
 
 	var target := PackedStringArray(["-s", serial])
 	if launch and not apk.is_empty():
@@ -68,7 +68,7 @@ static func run(adb_path: String, serial: String, package: String, launch: bool,
 		activity = _execute(adb, start + PackedStringArray(["-n", package + "/com.godot.game.GodotAppLauncher"]))
 		if not _started(activity):
 			return _failure("Could not launch %s. Check that its debug APK is installed" % package, activity)
-	return _result(true, "Launched %s on %s with ADB reverse." % [package, serial])
+	return _result(true, "Started %s with USB forwarding." % package)
 
 
 static func _discover() -> String:

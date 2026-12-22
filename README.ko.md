@@ -1,4 +1,6 @@
-# Quest Live · Godot 4.8 / macOS
+# Quest Live · 0.9.0-beta.1 · Godot 4.8 / macOS
+
+기존 프로젝트에서는 ZIP을 프로젝트 루트에 풀고 프로젝트 설정 → 플러그인에서 Quest Live를 켠다. [통합 가이드](docs/integration.md)에 따라 수신기를 연결하고 동기화 대상을 저장한 뒤 디버그 APK를 내보낸다. 샘플은 전체 저장소에만 포함된다. [MIT 라이선스](LICENSE) · [보안 안내](SECURITY.md) · [공간 메시 활용](docs/scene-mesh.md)
 
 Mac에서 실행하는 VR Preview와 Quest에 설치된 앱을 다시 여는 MR Device를 한 툴바에 둔 실험용 플러그인이다. 이 저장소를 Godot 프로젝트로 열면 플러그인이 활성화된다. 샘플 씬은 [sample/main.tscn](sample/main.tscn)이다. 헤드셋 없이 실행하려면 다음 명령을 쓴다. 스페이스 또는 Enter로 색을 바꾸고 프레임과 입력 횟수를 확인한다.
 
@@ -10,8 +12,8 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 ## 준비된 Mac에서 바로 테스트
 
 1. Quest 개발자 모드에서 USB 데이터 케이블을 연결하고 기기 안에서 디버깅을 허용한다. USB Direct 연결은 해제해 둔다.
-2. Godot에서 sample/main.tscn을 열고 Quest Live 도크의 **최초 APK 설치 및 실행**을 누른다. 이 버튼은 build/quest.apk의 키와 수신기, 연결 기기 모델을 검사한다.
-3. 기기에서 공간 데이터 권한을 승인한다. A 또는 X로 지원되는 Depth 가림을 전환하고 트리거로 큐브 색을 바꾼다. 도크에서 **앱 유지 · USB 재연결**은 포트만 복구하고 **MR Device**는 앱을 다시 시작한다.
+2. Godot에서 sample/main.tscn을 열고 Quest Live 도크의 **설정 → 샘플 설치 및 실행**을 누른다. 이 버튼은 build/quest.apk의 키와 수신기, 연결 기기 모델을 검사한다.
+3. 기기에서 공간 데이터 권한을 승인한다. A 또는 X로 지원되는 Depth 가림을 전환하고 트리거로 큐브 색을 바꾼다. 도크에서 **USB 재연결**은 포트만 복구하고 **MR Device**는 앱을 다시 시작한다.
 
 ## Mac에서 VR Preview
 
@@ -44,7 +46,7 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 
 1. `tools/package-addon.sh`로 애드온 ZIP을 생성해 대상 프로젝트 루트에 풀고 플러그인을 활성화한다.
 2. 실행할 씬 루트의 `_ready()`에서 `preload("res://addons/quest_live/runtime/live.gd").attach(self)`를 한 번 호출한다.
-3. 에디터에서 씬 소유 Node3D들을 선택한 뒤 도크의 **선택한 3D 노드 동기화**를 누르고 저장한다. XR 추적 노드는 제외한다.
+3. 에디터에서 씬 소유 Node3D들을 선택한 뒤 도크의 **라이브 → 동기화**를 누르고 저장한다. XR 추적 노드는 제외한다.
 4. 선택 사항으로 독립 RefCounted 인스턴스를 담는 behavior 변수와 문자열 메타데이터 quest_script(스크립트 경로), quest_method(필수 메서드명)를 지정한다. [통합 예시](docs/integration.md)를 참고한다.
 5. 인터넷 권한이 있는 Android 디버그 빌드를 설치하고 도크에서 패키지 ID를 맞춘다. 최초 설치 버튼은 번들 샘플 전용이다. 일반 프로젝트는 adb install 후 MR Device로 실행한다.
 
