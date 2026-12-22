@@ -5,7 +5,7 @@
 - Enable wireless ADB from an authorized USB connection and restore USB-only mode from Setup. Use a trusted private network.
 - Install the optional Spatial addon to preview room geometry, adjust the section height and open saved scans offline.
 - Place the sample cube from the headset with an undoable editor action. Enable live headset, hand and controller previews separately from placement.
-- Rebuild the Android debug APK once for the updated receiver. Physical Touch controller pose tracking still needs device confirmation.
+- Rebuild the Android debug APK once for the updated receiver. Quest 3 hardware tests confirmed live pose updates from both Touch controllers and automatic switching between hands and controllers.
 
 ## 1.0.0 · 2026-12-22
 

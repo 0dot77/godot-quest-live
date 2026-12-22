@@ -58,7 +58,7 @@ Follow the [USB Direct setup](docs/vr.md). Connect in PippinVR, close the ordina
 | Y | Toggle semantic room labels |
 | Left stick click | Request a system room scan when supported |
 
-Room and anchor operations need spatial permission. Pin identifiers stay in the app data directory. No room imagery is sent to the editor. These interactions require headset validation. Mac preview can hang during Monado shutdown. Use the native Quest workflow for repeated edits.
+Room and anchor operations need spatial permission. Pin identifiers stay in the app data directory. No room imagery is sent to the editor. In the Spatial 0.3 development build, [Quest 3 tests](docs/compatibility.md) confirmed live tracking of both hands and both Touch controllers, including automatic switching. Anchor restoration, semantic labels and visual occlusion still need verification. Mac preview can hang during Monado shutdown. Use the native Quest workflow for repeated edits.
 
 ## Run the checks
 
