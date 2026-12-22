@@ -2,6 +2,8 @@
 
 ![Quest Live](docs/store/thumbnail.png)
 
+**[Download Quest Live 1.0.0 for Godot 4.8 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip.sha256)
+
 [한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
 
 Edit a running Quest app over USB from Godot 4.8 on macOS. Version 1.0 targets native Android debug builds. The optional PippinVR desktop preview is experimental. **Quest 3 acknowledged 40/40 native USB edits in one app process.** See the [hardware results](docs/compatibility.md) for scope and remaining visual checks. The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.

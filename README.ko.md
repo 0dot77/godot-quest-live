@@ -1,5 +1,7 @@
 # Quest Live · 1.0.0 · Godot 4.8 / macOS
 
+**[Quest Live 1.0.0 플러그인 다운로드 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip.sha256)
+
 기존 프로젝트에서는 ZIP을 프로젝트 루트에 풀고 프로젝트 설정 → 플러그인에서 Quest Live를 켠다. [통합 가이드](docs/integration.md)에 따라 수신기를 연결하고 동기화 대상을 저장한 뒤 디버그 APK를 내보낸다. 샘플은 전체 저장소에만 포함된다. [MIT 라이선스](LICENSE) · [보안 안내](SECURITY.md) · [공간 메시 활용](docs/scene-mesh.md)
 
 Quest에 설치한 디버그 앱을 실행한 채 Mac의 Godot 에디터에서 씬과 코드를 수정한다. 1.0의 지원 대상은 Quest 네이티브 USB 핫 리로드다. 툴바에서 MR Device는 앱을 재시작한다. Mac의 VR Preview는 실험 기능이며 종료 시 멈출 수 있다. 이 저장소를 Godot 프로젝트로 열면 플러그인이 활성화된다. 샘플 씬은 [sample/main.tscn](sample/main.tscn)이다. 헤드셋 없이 실행하려면 다음 명령을 쓴다. 스페이스 또는 Enter로 색을 바꾸고 프레임과 입력 횟수를 확인한다.
