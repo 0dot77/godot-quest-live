@@ -45,3 +45,9 @@ All 40 edits kept the same origin and camera instances. The frame counter advanc
 The native APK declares hand tracking, local anchor and scene permissions. The desktop test created the Vendors managers and exercised pinch hysteresis with synthetic distances. No hardware results are implied. A repeated Mac runtime test reached FOCUSED but timed out after 15 seconds during shutdown with XR_ERROR_SESSION_NOT_STOPPING. The same issue reproduced with synchronous queue submission and compute disabled.
 
 The tester confirmed the cube was visible after gaze-relative placement with depth off and confirmed that live edits appeared. Continuous dragging still showed discrete jumps.
+
+## Quest 3 continuous motion test
+
+After switching to a persistent TCP connection, a local Godot test host varied the cube position by ±9.5 cm twice over four seconds, sending 120 poses at 30 Hz through ADB reverse. The headset acknowledged all 120 changes. Median receipt spacing was 29.35 ms and maximum spacing was 45.60 ms. The original pose was acknowledged and the editor connection restored. Runtime samples after startup were around 72 fps.
+
+The receiver acknowledges acceptance of a new target. It interpolates ordinary transform changes over 45 ms and can retarget mid-movement. This benchmark measures receipt spacing, not visual latency or the editor's drag event rate. The earlier 200 ms polling results describe the previous build.

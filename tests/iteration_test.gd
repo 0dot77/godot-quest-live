@@ -63,7 +63,7 @@ func apply_edit(state: Array) -> int:
 	while Time.get_ticks_msec() - start < 3000:
 		host.poll()
 		await process_frame
-		if client.last == host.body:
+		if client.last == host.body and client.motion.is_empty():
 			return Time.get_ticks_msec() - start
 	return -1
 

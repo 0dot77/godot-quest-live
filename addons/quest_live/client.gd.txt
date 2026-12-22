@@ -17,30 +17,63 @@ func _ready() -> void:
 func sign_text(value: String) -> String:
 	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, key, value.to_utf8_buffer()).hex_encode()
 
-func _process(_delta: float) -> void:
+var motion := {}
+const BLEND_TIME := 0.045
+
+func _move(target: Node3D, pose: Transform3D, first: bool) -> void:
+	# Don't animate initial placement, teleports or mirrored/singular bases.
+	var start := target.transform
+	if first or start.origin.distance_to(pose.origin) > 1.0 or start.basis.determinant() <= 0.00001 or pose.basis.determinant() <= 0.00001:
+		motion.erase(target)
+		target.transform = pose
+		return
+	motion[target] = [start, pose, 0.0]
+
+func _animate(delta: float) -> void:
+	for target in motion.keys():
+		if not is_instance_valid(target):
+			motion.erase(target)
+			continue
+		var step: Array = motion[target]
+		step[2] += delta
+		if step[2] >= BLEND_TIME:
+			target.transform = step[1]
+			motion.erase(target)
+		else:
+			target.transform = step[0].interpolate_with(step[1], step[2] / BLEND_TIME)
+
+func _process(delta: float) -> void:
+	_animate(delta)
 	var now := Time.get_ticks_msec()
 	peer.poll()
-	if now >= next:
+	var status := peer.get_status()
+	if now >= next or (sent and status != StreamPeerTCP.STATUS_CONNECTED):
 		peer.disconnect_from_host()
-		next = now + 1500
+		next = now + 1000
 		buffer = ""
-		nonce = Crypto.new().generate_random_bytes(24).hex_encode()
 		sent = false
 		peer.connect_to_host("127.0.0.1", port)
-	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return
-	if not sent:
-		sent = true
-		var receipt := ("-" + rejected.sha256_text()) if rejected != "" else ("+" + last.sha256_text())
-		var request := nonce + receipt
-		peer.put_data((request + sign_text("request" + request) + "\n").to_utf8_buffer())
+	if status != StreamPeerTCP.STATUS_CONNECTED:
+		return
 	var size := peer.get_available_bytes()
 	if size > 0:
 		buffer += peer.get_string(mini(size, 131072))
-		if buffer.length() > 131072 or "\n" in buffer:
+		if buffer.length() > 131072:
 			peer.disconnect_from_host()
-			next = now + 200
+			return
+		if "\n" in buffer:
 			accept_packet(buffer.strip_edges())
+			buffer = ""
+			sent = false
+	if not sent:
+		peer.set_no_delay(true)
+		nonce = Crypto.new().generate_random_bytes(24).hex_encode()
+		var receipt := ("-" + rejected.sha256_text()) if rejected != "" else ("+" + last.sha256_text())
+		var request := nonce + receipt
+		sent = true
+		next = now + 1500
+		peer.put_data((request + sign_text("request" + request) + "\n").to_utf8_buffer())
 
 func accept_packet(packet: String) -> bool:
 	var body := packet.substr(64)
@@ -105,7 +138,7 @@ func accept_packet(packet: String) -> bool:
 		var props: Dictionary = data[1][path]
 		var before: Dictionary = previous[1].get(path, {})
 		if before.get("transform") != props.transform:
-			target.transform = props.transform
+			_move(target, props.transform, not before.has("transform"))
 		if before.get("visible") != props.visible:
 			target.visible = props.visible
 		if "color" in props and before.get("color") != props.color:

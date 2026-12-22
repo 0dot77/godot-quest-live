@@ -69,6 +69,20 @@ func run() -> void:
 	data[0] = a.scene_file_path
 	b.get_node("Branch/Label3D").remove_from_group("quest_live")
 	check(not packet(client, data), "Unapproved target rejected")
+	var moving := b.get_node("Branch/MeshInstance3D") as Node3D
+	var goal := Transform3D(Basis(Vector3.UP, 0.6).scaled(Vector3.ONE * 1.5), Vector3(9.3, 0, 0))
+	client._move(moving, goal, false)
+	client._animate(0.015)
+	check(moving.position.x > 9.0 and moving.position.x < 9.3, "Intermediate pose")
+	var mid := moving.transform
+	goal.origin.x = 9.6
+	client._move(moving, goal, false)
+	check(moving.transform == mid, "Retarget without jumping")
+	client._animate(0.05)
+	check(moving.transform == goal and client.motion.is_empty(), "Exact final transform")
+	goal.origin.x = 12.0
+	client._move(moving, goal, false)
+	check(moving.transform == goal, "Teleport without sliding")
 	var lab := Lab.instantiate()
 	root.add_child(lab)
 	var origin := lab.get_node("Origin") as XROrigin3D

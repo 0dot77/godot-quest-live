@@ -18,9 +18,31 @@ func start(secret: PackedByteArray, port := 6088) -> Error:
 var problem := ""
 var changed_at := 0
 var applied_ms := -1
+var tracked := {}
+var state := []
+var scene_id := 0
+
+# Reuse the last scene scan. Dragging should never require reading GDScript from disk.
+func sample_motion(root: Node) -> void:
+	if not root or root.get_instance_id() != scene_id or body.is_empty():
+		return
+	var changed := false
+	for path in tracked:
+		var node = tracked[path]
+		if not is_instance_valid(node) or not node.is_inside_tree():
+			continue
+		if state[1][path].transform != node.transform:
+			state[1][path].transform = node.transform
+			changed = true
+	if changed:
+		body = Marshalls.raw_to_base64(var_to_bytes(state))
+		changed_at = Time.get_ticks_msec()
+		applied_ms = -1
 
 func snapshot(root: Node) -> void:
 	problem = ""
+	tracked.clear()
+	scene_id = 0
 	var previous := body
 	body = ""
 	if not root or root.scene_file_path.is_empty():
@@ -41,6 +63,7 @@ func snapshot(root: Node) -> void:
 			if target is Label3D:
 				props.text = target.text
 			nodes[path] = props
+			tracked[path] = target
 		if target.has_meta("quest_script"):
 			var file := String(target.get_meta("quest_script"))
 			if not file.begins_with("res://") or file != file.simplify_path() or not file.ends_with(".gd") or not FileAccess.file_exists(file):
@@ -49,7 +72,9 @@ func snapshot(root: Node) -> void:
 			scripts[path] = [file, FileAccess.get_file_as_string(file)]
 	if nodes.is_empty() and scripts.is_empty():
 		return
-	body = Marshalls.raw_to_base64(var_to_bytes([root.scene_file_path, nodes, scripts]))
+	scene_id = root.get_instance_id()
+	state = [root.scene_file_path, nodes, scripts]
+	body = Marshalls.raw_to_base64(var_to_bytes(state))
 	if body.length() > 130000:
 		problem = "동기화 용량 초과 · 대상 수를 줄이세요"
 		body = ""
@@ -60,35 +85,54 @@ func snapshot(root: Node) -> void:
 func sign_text(value: String) -> String:
 	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, key, value.to_utf8_buffer()).hex_encode()
 
+var pending_nonce := ""
+var reply_by := 0
+var connections := 0
+
 func poll() -> void:
 	if not server.is_listening():
 		return
+	var now := Time.get_ticks_msec()
 	if not peer and server.is_connection_available():
 		peer = server.take_connection()
+		peer.set_no_delay(true)
+		connections += 1
 		buffer = ""
-		deadline = Time.get_ticks_msec() + 1000
+		pending_nonce = ""
+		deadline = now + 1500
 	if not peer:
 		return
 	peer.poll()
-	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED or now > deadline:
 		peer = null
 		return
-	var size := peer.get_available_bytes()
-	if size > 0:
-		buffer += peer.get_string(mini(size, 179))
-	if buffer.length() >= 178:
-		var nonce := buffer.left(48)
+	if pending_nonce.is_empty():
+		var size := peer.get_available_bytes()
+		if size > 0:
+			buffer += peer.get_string(mini(size, 179))
+		if buffer.length() < 178:
+			return
 		var request := buffer.left(113)
-		if buffer == request + sign_text("request" + request) + "\n" and not body.is_empty() and body.length() <= 130000:
-			confirmed = request.right(64) if request[48] == "+" else ""
-			failed = request.right(64) if request[48] == "-" else ""
-			var payload := body
-			if confirmed == body.sha256_text():
-				if applied_ms < 0:
-					applied_ms = Time.get_ticks_msec() - changed_at
-				payload = "="
-			peer.put_data((sign_text(nonce + payload) + payload + "\n").to_utf8_buffer())
-			last_served = Time.get_ticks_msec()
+		if buffer != request + sign_text("request" + request) + "\n":
+			peer = null
+			return
+		buffer = ""
+		pending_nonce = request.left(48)
+		confirmed = request.right(64) if request[48] == "+" else ""
+		failed = request.right(64) if request[48] == "-" else ""
+		if confirmed == body.sha256_text() and applied_ms < 0:
+			applied_ms = now - changed_at
+		reply_by = now + 250
+	# Hold one authenticated request until the scene changes or a heartbeat is due.
+	var payload := body
+	if body.is_empty() or body.length() > 130000 or confirmed == body.sha256_text():
+		if now < reply_by:
+			return
+		payload = "="
+	var reply := sign_text(pending_nonce + payload) + payload + "\n"
+	if peer.put_data(reply.to_utf8_buffer()) != OK:
 		peer = null
-	elif Time.get_ticks_msec() > deadline or peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
-		peer = null
+		return
+	pending_nonce = ""
+	last_served = now
+	deadline = now + 1500

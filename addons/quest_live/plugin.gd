@@ -135,6 +135,7 @@ func _process(delta: float) -> void:
 	if worker.is_started() and not worker.is_alive():
 		var result: Dictionary = worker.wait_to_finish()
 		status.text = result.message
+	bridge.sample_motion(EditorInterface.get_edited_scene_root())
 	bridge.poll()
 	elapsed += delta
 	if elapsed >= 0.15 and bridge.server.is_listening():
