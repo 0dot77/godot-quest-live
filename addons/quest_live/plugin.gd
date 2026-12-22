@@ -27,6 +27,10 @@ var live: Label
 var path: LineEdit
 var serial: LineEdit
 var package_id: LineEdit
+var wifi := {}
+var wifi_prompt: ConfirmationDialog
+var wifi_status: Label
+var wifi_wait := -1
 var worker := Thread.new()
 var elapsed := 0.0
 var settings: EditorSettings
@@ -103,7 +107,7 @@ func _enter_tree() -> void:
 		run.add_theme_color_override("font" + suffix + "_color", Color("0c2933"))
 		run.add_theme_color_override("icon" + suffix + "_color", Color("0c2933"))
 	run.add_theme_font_override("font", _base().get_theme_font("bold", "EditorFonts"))
-	_action(box, _tr("Reconnect USB", "USB 재연결"), _device.bind(false, true), "Reload")
+	_action(box, _tr("Reconnect", "재연결"), _reconnect, "Reload")
 	_hint(_tr("Run restarts the app. Reconnect keeps it running.", "실행하면 앱이 다시 시작됩니다. 재연결하면 현재 실행을 유지합니다."))
 	box.add_child(HSeparator.new())
 	_heading(_tr("Scene sync", "씬 동기화"))
@@ -143,6 +147,18 @@ func _enter_tree() -> void:
 	path = _field("adb", _tr("ADB executable", "ADB 실행 파일"), "")
 	path.placeholder_text = _tr("Auto-detect", "자동 탐색")
 	_action(box, _tr("Check connection", "ADB 연결 확인"), _device.bind(false), "Search")
+	box.add_child(HSeparator.new())
+	_heading(_tr("Wireless ADB", "무선 ADB"))
+	wifi_status = _hint(_tr("Connect via USB first. Use trusted Wi-Fi only.", "먼저 USB를 연결하세요. 신뢰하는 Wi-Fi에서만 사용하세요."))
+	wifi_prompt = ConfirmationDialog.new()
+	wifi_prompt.title = _tr("Enable wireless ADB?", "무선 ADB를 켤까요?")
+	wifi_prompt.dialog_text = _tr("Opens unencrypted TCP port 5555 on the Quest.\nKeep USB attached until sync is confirmed.\nUse USB only before leaving this network.", "Quest의 TCP 5555 포트를 엽니다. 통신은 암호화되지 않습니다.\n동기화를 확인할 때까지 USB를 연결해 두세요.\n네트워크를 떠나기 전 USB 전용으로 전환하세요.")
+	wifi_prompt.confirmed.connect(_wireless.bind("enable"))
+	dock.add_child(wifi_prompt)
+	_action(box, _tr("Enable Wi-Fi via USB", "USB로 무선 ADB 켜기"), _confirm_wifi, "NetworkMaster")
+	_action(box, _tr("USB only · turn Wi-Fi ADB off", "USB 전용 · 무선 ADB 끄기"), _wireless.bind("disable"), "Stop")
+	box.add_child(HSeparator.new())
+	_heading(_tr("Debug APK", "디버그 APK"))
 	if FileAccess.file_exists("res://sample/main.tscn") and _package_default() == SAMPLE:
 		_action(box, _tr("Install & run sample", "샘플 설치 및 실행"), _install, "ArrowDown")
 	_action(box, _tr("Build, install & run", "빌드·설치 후 실행"), _rebuild, "Play").tooltip_text = _tr("Exports saved files and replaces the debug app. Restarts Quest Live.", "저장된 파일로 디버그 앱을 교체하고 다시 실행합니다.")
@@ -325,11 +341,45 @@ func _install() -> void:
 		return
 	_device(true, false, apk)
 
+func _confirm_wifi() -> void:
+	wifi_prompt.popup_centered()
+
+func _reconnect() -> void:
+	if wifi.is_empty():
+		_device(false, true)
+	else:
+		_wireless("reconnect")
+
+func _wireless(action: String) -> void:
+	if worker.is_started():
+		return
+	wifi_wait = -1
+	_notice(_tr("Switching ADB connection…", "ADB 연결 전환 중…"))
+	var job := ADB.wireless.bind(path.text, serial.text, action, wifi.duplicate())
+	if worker.start(job) != OK:
+		_notice(_tr("Could not start ADB.", "ADB 작업 시작 실패"), true)
+		return
+	for button in device_actions:
+		button.disabled = true
+
+func _connection_result(result: Dictionary) -> void:
+	wifi = result.link
+	serial.editable = wifi.is_empty()
+	bridge.peer = null
+	bridge.confirmed = ""
+	bridge.last_served = 0
+	wifi_wait = -1
+	if wifi.is_empty():
+		wifi_status.text = _tr("USB only", "USB 전용")
+	else:
+		wifi_wait = bridge.connections
+		wifi_status.text = _tr("Wi-Fi ready · waiting for app sync. Keep USB connected.", "Wi-Fi 연결됨 · 앱 동기화 대기 중입니다. USB를 유지하세요.")
+
 func _rebuild() -> void:
 	if worker.is_started():
 		return
 	_notice(_tr("Building saved project…", "저장한 프로젝트 빌드 중…"))
-	var job := ADB.rebuild.bind(path.text, serial.text, package_id.text.strip_edges(), exporter.key)
+	var job := ADB.rebuild.bind(path.text, wifi.get("endpoint", serial.text), package_id.text.strip_edges(), exporter.key, wifi.get("identity", ""))
 	if worker.start(job) != OK:
 		_notice(_tr("Could not start build.", "빌드 시작 실패"), true)
 	else:
@@ -341,7 +391,7 @@ func _device(launch: bool, reconnect: bool = false, apk: String = "") -> void:
 	if worker.is_started():
 		return
 	_notice(_tr("Checking ADB…", "ADB 확인 중…"))
-	if worker.start(ADB.run.bind(path.text, serial.text, package_id.text, launch, reconnect, apk)) != OK:
+	if worker.start(ADB.run.bind(path.text, wifi.get("endpoint", serial.text), package_id.text, launch, reconnect, apk, wifi.get("identity", ""))) != OK:
 		_notice(_tr("Could not start ADB.", "ADB 작업 시작 실패"), true)
 	else:
 		for button in device_actions:
@@ -416,7 +466,7 @@ func _reload_feedback(root: Node) -> void:
 			if active:
 				var phase := _tr("Sending", "전송 중")
 				if not bridge.peer:
-					phase = _tr("Waiting for USB", "USB 연결 대기")
+					phase = _tr("Waiting for ADB", "ADB 연결 대기")
 				elif cancel_button.disabled:
 					phase = _tr("Applying", "적용 중")
 				elif bridge.resumed_at > 0:
@@ -432,7 +482,9 @@ func _process(delta: float) -> void:
 		var result: Dictionary = worker.wait_to_finish()
 		for button in device_actions:
 			button.disabled = false
-		_notice(result.message, not result.ok)
+		if result.has("link"):
+			_connection_result(result)
+		_notice(wifi_status.text if result.has("link") and result.ok else result.message, not result.ok)
 	var root := EditorInterface.get_edited_scene_root()
 	bridge.sample_motion(root)
 	bridge.poll()
@@ -458,13 +510,21 @@ func _process(delta: float) -> void:
 		live.text = _tr("No targets", "동기화 대상 없음")
 		details.text = _tr("Open a saved scene and add nodes.", "저장한 씬을 열고 노드를 추가하세요.")
 	elif not recent:
+		if not wifi.is_empty() and wifi_wait < 0:
+			wifi_wait = bridge.connections - 1
+			wifi_status.text = _tr("Wi-Fi interrupted · press Reconnect", "Wi-Fi 연결 끊김 · 재연결을 누르세요")
+			_notice(wifi_status.text, true)
 		live.text = _tr("Waiting for app", "앱 연결 대기")
 	elif bridge.failed == bridge.body.sha256_text():
 		live.text = _tr("Edit rejected", "변경 거부됨")
 		details.text = _tr("Check scene paths and script signatures.", "씬 경로와 스크립트 함수를 확인하세요.")
 		color = Color("ffc285")
 	elif bridge.confirmed == bridge.body.sha256_text():
-		live.text = _tr("Live · USB", "USB 연결됨")
+		live.text = _tr("Live · ADB", "ADB 연결됨") if wifi.is_empty() else _tr("Live · Wi-Fi", "Wi-Fi 연결됨")
+		if wifi_wait >= 0 and bridge.connections > wifi_wait:
+			wifi_wait = -1
+			wifi_status.text = _tr("Wi-Fi sync confirmed. You can unplug USB.", "무선 동기화 확인 완료 · USB를 빼도 됩니다.")
+			_notice(wifi_status.text)
 		color = Color("92f5db")
 		if bridge.applied_ms >= 0:
 			details.text += "  ·  %d ms" % bridge.applied_ms

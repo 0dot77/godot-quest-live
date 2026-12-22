@@ -2,6 +2,7 @@
 
 Use Quest Live only with trusted project files, a trusted workstation and a development headset. The debug receiver can run GDScript with the app's privileges. The code is not sandboxed. The connection uses a fresh challenge and HMAC for each request and response. Loopback TCP through ADB reverse does not provide confidentiality.
 
+- Wireless ADB uses unencrypted TCP port 5555. Use a trusted private network only. Reattach USB and explicitly select USB only to close the listener. Closing the editor does not disable wireless debugging.
 - Only enable USB debugging for computers you trust. Check the selected serial before installing or restarting an app.
 - Keep the Android debug APK and Godot project metadata private. Both contain a shared key. Anyone who obtains it and controls the local connection could send code to the receiver. Never publish a debug build as a demo.
 - To rotate the key, close the project, remove only the secret entry in the quest_live section of `.godot/editor/project_metadata.cfg`, reopen the project, re-export, and replace every affected debug install. Remove obsolete builds and revoke untrusted USB authorizations.

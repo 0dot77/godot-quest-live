@@ -39,7 +39,7 @@ The scene path and root class must match. Attach the client to the current scene
 
 ## Interrupted transfers
 
-The dock shows transfer progress and the time from requesting a reload through acknowledgment. Saving a newer revision supersedes an unfinished transfer. Switching scene tabs cancels a pending transfer. Cancel before the final chunk is sent. The receiver discards the partial file on the next authenticated non-scene response. If the tunnel breaks, use **Reconnect USB**. The same app and editor can resume the same revision at a chunk boundary. Restarting a process loses this progress.
+The dock shows transfer progress and the time from requesting a reload through acknowledgment. Saving a newer revision supersedes an unfinished transfer. Switching scene tabs cancels a pending transfer. Cancel before the final chunk is sent. The receiver discards the partial file on the next authenticated non-scene response. If the tunnel breaks, use **Reconnect**. The same app and editor can resume the same revision at a chunk boundary. Restarting a process loses this progress.
 
 ## Rebuild and recovery
 
@@ -47,5 +47,14 @@ The dock shows transfer progress and the time from requesting a reload through a
 
 - Reloading changes the running instance only. Reload again after restarting the app. Scene scripts and literal preload and path-based extends dependencies are bundled recursively. Use plain runtime GDScript with simple quoted paths. Tool scripts and the installed Quest Live runtime are outside this workflow. Use the behavior route for edits that should preserve node identities. Dynamic loads, shader includes, native plugins, new global classes, project settings, manifest and permission changes can require a new build. Keep production assets in the final export.
 - A live property snapshot is limited to 130,000 Base64 characters. A mismatch rejects the batch. Reopen the corresponding scene or rebuild if configuration has changed. The dock measures receipt of the target, before interpolation finishes. The editor samples tracked transforms each frame and checks script files and other properties every 150 ms. A persistent authenticated connection holds one request until a change or a 250 ms heartbeat. The client interpolates ordinary transform updates for 45 ms. Initial placement, position jumps over 1 m, and mirrored or singular transforms are assigned directly. Stop any connected headset client before running the separate packaged client test on the same port.
-- On cable reconnection use **Reconnect USB**. MR Device restarts the process. A regenerated project key or updated receiver needs one new debug install.
+- On cable reconnection use **Reconnect**. MR Device restarts the process. A regenerated project key or updated receiver needs one new debug install.
 - For release, use a non-debug export. Check that `quest_live.key` and `quest_live.client` are absent. Do not include the raw client text through custom non-resource filters.
+
+## Wireless ADB · development build
+
+1. Start the installed debug app with one authorized USB Quest. Use a trusted private Wi-Fi network shared by the editor and headset. On macOS the plugin reads the headset's private IPv4 address from wlan0 and checks its serial again over Wi-Fi.
+2. In **Setup → Wireless ADB**, select **Enable Wi-Fi via USB** and confirm. Leave the cable in until the matching scene has a live target and the dock confirms Wi-Fi sync. A TCP connection alone does not confirm scene delivery.
+3. Unplug USB. **Live → Reconnect** retries the same device without restarting the app. The endpoint is kept in editor memory. After an editor restart or an IP change, attach USB and enable Wi-Fi again.
+4. Before leaving the network, reattach the cable and choose **USB only**. This restarts the device's ADB daemon in USB mode and restores the tunnels. Closing Godot or disconnecting the cable does not turn the TCP listener off.
+
+This uses [Android's USB bootstrap for ADB over TCP](https://developer.android.com/tools/adb#wireless) on port 5555. It is unencrypted. Avoid public or shared networks, especially when working with room scans. Use USB if your router isolates Wi-Fi clients. If setup fails and USB restoration is unconfirmed, reconnect USB and retry **USB only**.

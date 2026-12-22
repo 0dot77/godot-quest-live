@@ -1,6 +1,6 @@
 # Godot Quest Live · 1.0.0
 
-**Development preview** · [Quest Live Spatial](docs/scene-mesh.md) is packaged separately. Open saved room scans offline or use the new core and debug APK to import a Quest room and place the sample cube from the headset. This feature is outside the 1.0.0 release.
+**Development preview** · [Quest Live Spatial](docs/scene-mesh.md) is packaged separately. Open saved room scans offline or use the new core and debug APK to import a Quest room and place the sample cube from the headset. The development build also supports [wireless ADB](docs/integration.md#wireless-adb--development-build). Both features are outside the 1.0.0 release.
 
 ![Quest Live](docs/store/thumbnail.png)
 

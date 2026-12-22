@@ -152,7 +152,7 @@ func _process(_delta: float) -> void:
 		connection = link
 	session.tick()
 	var ready: bool = online and scene != null and not scene.scene_file_path.is_empty()
-	status.text = _t("Open a 3D scene", "3D 씬을 여세요") if not scene else (_t("Connected · USB", "USB 연결됨") if ready else _t("Offline · open a saved scan", "오프라인 · 저장한 스캔 열기"))
+	status.text = _t("Open a 3D scene", "3D 씬을 여세요") if not scene else (_t("Connected · ADB", "ADB 연결됨") if ready else _t("Offline · open a saved scan", "오프라인 · 저장한 스캔 열기"))
 	if scene and scene.scene_file_path.is_empty():
 		status.text = _t("Save scene to connect", "씬을 저장하면 연결됩니다")
 	elif bridge and bridge.peer and not bridge.supports_return and bridge.last_served:
