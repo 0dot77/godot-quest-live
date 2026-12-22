@@ -1,4 +1,4 @@
-# Godot Quest Live · 0.9.0-beta.2
+# Godot Quest Live · 0.9.0-beta.3
 
 ![Quest Live](docs/store/thumbnail.png)
 
@@ -14,7 +14,7 @@ The ZIP contains only the addon. For the sample, use the full repository. Read t
 
 ## Scene hot reload
 
-Install the beta 2 debug receiver once. Save the running scene, then use **Live → Reload saved scene** or enable **Reload on save**. Add or remove nodes, swap a model, change a material or update sync groups without reinstalling. The scene is recreated inside the app. Use root state hooks for values that should survive. See [supported assets and limits](docs/integration.md#reload-a-saved-scene).
+Install the beta 3 debug receiver once with **Setup → Build, install & run** or a manual Android debug export. Save the running scene, then use **Live → Reload saved scene** or enable **Reload on save**. Add or remove nodes, swap a model, change a material or update sync groups without reinstalling. The scene is recreated inside the app. Compatible script variables survive automatically. Use per-node state hooks for custom data. See [supported assets and limits](docs/integration.md#reload-a-saved-scene).
 
 ## Start locally
 

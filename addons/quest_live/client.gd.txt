@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 	if not sent:
 		peer.set_no_delay(true)
 		nonce = Crypto.new().generate_random_bytes(24).hex_encode()
-		var receipt := ("N" + rejected.sha256_text()) if rejected != "" else ("Y" + last.sha256_text())
+		var receipt := ("W" + rejected.sha256_text()) if rejected != "" else ("V" + last.sha256_text())
 		if not transfer_receipt.is_empty():
 			receipt = transfer_receipt
 			transfer_receipt = ""
@@ -172,8 +172,11 @@ func _target(root: Node, path: Variant) -> Node:
 		return null
 	return root.get_node_or_null(NodePath(path))
 
-const MAX_SCENE := 32 * 1024 * 1024
-var incoming := PackedByteArray()
+const MAX_SCENE := 260 * 1024 * 1024
+const MAX_FILE := 128 * 1024 * 1024
+var incoming: FileAccess
+var incoming_path := ""
+var script_paths := {}
 var revision := ""
 var transfer_receipt := ""
 var applied_revision := ""
@@ -191,48 +194,82 @@ func _receive_scene(payload: String) -> bool:
 	var offset := parts[1].to_int()
 	var size := parts[2].to_int()
 	if offset == 0:
-		incoming.clear()
+		_discard()
 		revision = id
-	if id != revision or offset != incoming.size() or size <= offset or size > MAX_SCENE:
+		incoming_path = "user://quest-live-" + id + ".part"
+		incoming = FileAccess.open(incoming_path, FileAccess.WRITE_READ)
+	if not incoming or id != revision or offset != incoming.get_position() or size <= offset or size > MAX_SCENE:
+		_discard()
 		return false
 	var chunk := Marshalls.base64_to_raw(parts[3])
-	if chunk.size() != mini(90000, size - offset):
+	if chunk.size() != mini(90000, size - offset) or not incoming.store_buffer(chunk):
+		_discard()
 		return false
-	incoming.append_array(chunk)
-	if incoming.size() < size:
+	if incoming.get_position() < size:
 		transfer_receipt = "C" + payload.sha256_text()
 		return true
-	var raw := incoming.decompress_dynamic(MAX_SCENE + 65536, FileAccess.COMPRESSION_DEFLATE)
-	incoming.clear()
-	if raw.is_empty() or not _replace_scene(bytes_to_var(raw)):
+	incoming.seek(0)
+	var accepted := _replace_scene(size)
+	_discard()
+	if not accepted:
 		push_warning("Quest Live: scene rejected before swap")
-		return false
-	return true
+	return accepted
 
-func _replace_scene(data: Variant) -> bool:
+func _discard() -> void:
+	if incoming:
+		incoming.close()
+		incoming = null
+	if not incoming_path.is_empty():
+		DirAccess.remove_absolute(incoming_path)
+		incoming_path = ""
+
+func _exit_tree() -> void:
+	_discard()
+
+func _extract(items: Array, dir: String, scripts: Dictionary, size: int) -> bool:
+	var total := 0
+	var names := {}
+	for item in items:
+		if not item is Array or item.size() != 4 or not item[0] is String or not item[1] is int or not item[2] is int or not item[3] is String:
+			return false
+		var file: String = item[0]
+		if file != file.get_file() or not file.get_basename().is_valid_int() or file.get_extension() not in ["tscn", "tres", "res", "gd"] or names.has(file):
+			return false
+		names[file] = true
+		if item[1] <= 0 or item[1] > MAX_FILE + 1048576 or item[1] > size - incoming.get_position() or item[2] <= 0 or item[2] > MAX_FILE:
+			return false
+		total += item[2]
+		if total > 256 * 1024 * 1024:
+			return false
+		var bytes := incoming.get_buffer(item[1]).decompress(item[2], FileAccess.COMPRESSION_ZSTD)
+		if bytes.size() != item[2]:
+			return false
+		var path := dir.path_join(file)
+		var stream := FileAccess.open(path, FileAccess.WRITE)
+		if not stream or not stream.store_buffer(bytes):
+			return false
+		stream.close()
+		if file.ends_with(".gd"):
+			scripts[path] = item[3]
+	return incoming.get_position() == size and names.has("0.tscn")
+
+func _replace_scene(size: int) -> bool:
 	var tree := get_tree()
 	var old := get_parent()
-	if old != tree.current_scene or not data is Array or data.size() != 3 or data[0] != old.scene_file_path:
+	var length := incoming.get_32()
+	if old != tree.current_scene or length <= 0 or length > mini(size - 4, 524288):
 		return false
-	if data[1] != "0.tscn" or not data[2] is Dictionary or not data[2].has(data[1]) or data[2].size() > 512:
+	var data = bytes_to_var(incoming.get_buffer(length))
+	if not data is Array or data.size() != 3 or data[0] != old.scene_file_path or data[1] != "0.tscn" or not data[2] is Array or data[2].size() > 512:
 		return false
-	for file in data[2]:
-		if not file is String or file != file.get_file() or not file.get_basename().is_valid_int() or file.get_extension() not in ["tscn", "tres", "res"] or not data[2][file] is PackedByteArray:
-			return false
 	var dir := "user://quest-live-" + revision
 	if DirAccess.make_dir_recursive_absolute(dir) != OK:
 		return false
-	var written := true
-	for file in data[2]:
-		var stream := FileAccess.open(dir.path_join(file), FileAccess.WRITE)
-		if not stream or not stream.store_buffer(data[2][file]):
-			written = false
-			break
-		stream.close()
+	var scripts := {}
 	var packed: PackedScene
-	if written:
-		packed = ResourceLoader.load(dir.path_join(data[1]), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as PackedScene
-	for file in data[2]:
+	if _extract(data[2], dir, scripts, size) and _scripts_valid(scripts):
+		packed = ResourceLoader.load(dir.path_join(data[1]), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	for file in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(file))
 	DirAccess.remove_absolute(dir)
 	if not packed or not packed.can_instantiate():
@@ -243,18 +280,16 @@ func _replace_scene(data: Variant) -> bool:
 			fresh.free()
 		return false
 	fresh.scene_file_path = old.scene_file_path
-	var restore := old.has_method("quest_save") and fresh.has_method("quest_restore")
-	var saved = old.quest_save() if restore else null
 	var xr := tree.root.use_xr
 	var cameras := fresh.find_children("*", "XRCamera3D", true, false)
 	if xr and cameras.is_empty():
 		fresh.free()
 		return false
 	switching = true
-	_swap.call_deferred(old, fresh, restore, saved, cameras)
+	_swap.call_deferred(old, fresh, scripts, cameras)
 	return true
 
-func _swap(old: Node, fresh: Node, restore: bool, saved: Variant, cameras: Array) -> void:
+func _swap(old: Node, fresh: Node, scripts: Dictionary, cameras: Array) -> void:
 	var tree := get_tree()
 	if tree.current_scene != old:
 		fresh.free()
@@ -262,6 +297,7 @@ func _swap(old: Node, fresh: Node, restore: bool, saved: Variant, cameras: Array
 		return
 	# change_scene_to_node leaves a frame without a stereo camera. Swap both
 	# roots in the same deferred callback before the next XR render.
+	var saved := _capture(old, fresh, scripts)
 	tree.set_meta("_quest_live_switch", self)
 	reparent(tree.root, false)
 	tree.current_scene = null
@@ -277,8 +313,16 @@ func _swap(old: Node, fresh: Node, restore: bool, saved: Variant, cameras: Array
 		tree.root.get_camera_3d().notification(Node.NOTIFICATION_INTERNAL_PROCESS)
 	get_tree().remove_meta("_quest_live_switch")
 	reparent(fresh, false)
-	if restore:
-		fresh.quest_restore(saved)
+	script_paths = scripts
+	for node in saved:
+		if not is_instance_valid(node):
+			continue
+		var record: Array = saved[node]
+		if record[0]:
+			node.quest_restore(record[1])
+		else:
+			for field in record[1]:
+				node.set(field, record[1][field])
 	motion.clear()
 	last = ""
 	rejected = ""
@@ -287,3 +331,46 @@ func _swap(old: Node, fresh: Node, restore: bool, saved: Variant, cameras: Array
 	transfer_receipt = "D" + revision
 	switching = false
 	print("Quest Live: scene applied ", fresh.scene_file_path, " nodes=", fresh.find_children("*", "", true, false).size())
+
+func _scripts_valid(scripts: Dictionary) -> bool:
+	for path in scripts:
+		var script := ResourceLoader.load(path, "GDScript") as GDScript
+		if not script or not script.can_instantiate() or script.is_tool():
+			return false
+	return true
+
+func _fields(node: Node) -> Dictionary:
+	var fields := {}
+	for prop in node.get_script().get_script_property_list():
+		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not prop.usage & PROPERTY_USAGE_EDITOR and not prop.name.begins_with("_"):
+			fields[prop.name] = prop.type
+	return fields
+
+func _capture(old: Node, fresh: Node, scripts: Dictionary) -> Dictionary:
+	var saved := {}
+	var nodes := old.find_children("*", "", true, false)
+	nodes.push_front(old)
+	for node in nodes:
+		if node == self or not node.get_script() or node.get_meta("quest_reset", false):
+			continue
+		var target := fresh.get_node_or_null(old.get_path_to(node))
+		if not target or target.get_class() != node.get_class() or not target.get_script() or target.get_meta("quest_reset", false):
+			continue
+		var src: String = node.get_script().resource_path
+		var dst: String = target.get_script().resource_path
+		if src.is_empty() or script_paths.get(src, src) != scripts.get(dst, dst):
+			continue
+		if node.has_method("quest_save") and target.has_method("quest_restore"):
+			saved[target] = [true, node.quest_save()]
+			continue
+		var before := _fields(node)
+		var after := _fields(target)
+		var values := {}
+		for field in before:
+			if before[field] != after.get(field, -1):
+				continue
+			var value = node.get(field)
+			if typeof(value) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_STRING_NAME, TYPE_COLOR, TYPE_VECTOR2, TYPE_VECTOR3, TYPE_VECTOR4, TYPE_QUATERNION, TYPE_TRANSFORM2D, TYPE_TRANSFORM3D]:
+				values[field] = value
+		saved[target] = [false, values]
+	return saved

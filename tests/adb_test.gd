@@ -14,6 +14,7 @@ func _initialize() -> void:
 	OS.set_environment("QUEST_ADB_TEST_DEVICES", "quest\tdevice\nother\toffline")
 	OS.set_environment("QUEST_ADB_TEST_MODE", "")
 	check(ADB.run(adb, "", "", false).ok, "single ready device detected")
+	check(not ADB.rebuild(adb, "", PACKAGE, PackedByteArray()).ok, "unmatched Android preset rejected before installation")
 	check(FileAccess.get_file_as_string(log) == "devices\n", "detection only lists devices")
 
 	FileAccess.open(log, FileAccess.WRITE).close()

@@ -1,6 +1,6 @@
 # Quest Live
 
-Godot 4.8 · Editor addon · MIT · 0.9.0-beta.2
+Godot 4.8 · Editor addon · MIT · 0.9.0-beta.3
 Tags — XR, Quest, Android, live editing, OpenXR
 
 ## Summary
@@ -15,7 +15,7 @@ Enable the addon, attach the receiver to your scene root and choose scene-owned 
 
 Tested with Godot 4.8 on Apple Silicon and Quest 3. Requires Android export support, ADB, USB debugging and a configured XR project. The separate repository sample uses Godot OpenXR Vendors for Meta features. Optional PippinVR desktop preview is experimental and may hang during shutdown.
 
-Reload a saved scene with new nodes, imported models, textures and materials. Full reload recreates scene state. Rebuild for native plugins, permissions and new external script dependencies. Script updates apply to configured standalone behaviors. Use trusted projects only. The receiver can execute code and the authenticated local connection is unencrypted. Never distribute debug APKs.
+Reload a saved scene with new nodes, imported models, textures and materials. Full reload recreates nodes and restores compatible variables. Referenced scripts and static preload dependencies travel with the scene. Rebuild for native plugins and permissions. Script updates apply to configured standalone behaviors. Use trusted projects only. The receiver can execute code and the authenticated local connection is unencrypted. Never distribute debug APKs.
 
 ## Submission notes
 

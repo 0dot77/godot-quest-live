@@ -33,7 +33,8 @@ func run():
 	if host.start(client.key, client.port) != OK:
 		quit(1)
 		return
-	var image := Image.create_from_data(512, 512, false, Image.FORMAT_RGB8, Crypto.new().generate_random_bytes(512 * 512 * 3))
+	var width := 3584 if "--large" in OS.get_cmdline_user_args() else 512
+	var image := Image.create_from_data(width, width, false, Image.FORMAT_RGB8, Crypto.new().generate_random_bytes(width * width * 3))
 	var tex := ImageTexture.create_from_image(image)
 	ResourceSaver.save(tex, texture)
 	var model := MeshInstance3D.new()
@@ -110,6 +111,43 @@ func run():
 			fail("GLB material")
 			return
 		print("Imported GLB with texture PASS")
+	var player := Node.new()
+	player.name = "Player"
+	editor.add_child(player)
+	player.owner = editor
+	var script_file := "res://build/reload-player.gd"
+	var helper := "res://build/reload-helper.gd"
+	FileAccess.open(helper, FileAccess.WRITE).store_string("extends RefCounted\nconst ANSWER = 19\n")
+	FileAccess.open(script_file, FileAccess.WRITE).store_string("""extends Node
+const Helper = preload("reload-helper.gd")
+var score := 1
+var _private := 4
+@export var spawn := 7
+func answer(): return Helper.ANSWER
+""")
+	player.set_script(load(script_file))
+	packed.pack(editor)
+	ResourceSaver.save(packed, scene_path)
+	host.send_scene(scene_path)
+	if not await receive() or current_scene.get_node("Player").answer() != 19:
+		fail("new script with preload")
+		return
+	var runtime := current_scene.get_node("Player")
+	runtime.score = 81
+	runtime.spawn = 90
+	runtime._private = 82
+	FileAccess.open(helper, FileAccess.WRITE).store_string("extends RefCounted\nconst ANSWER = 23\n")
+	host.send_scene(scene_path)
+	DirAccess.remove_absolute(helper)
+	DirAccess.remove_absolute(script_file)
+	if not await receive():
+		fail("second script")
+		return
+	runtime = current_scene.get_node("Player")
+	if runtime.score != 81 or runtime.spawn != 7 or runtime._private != 4 or runtime.answer() != 23:
+		fail("automatic state and dependency refresh")
+		return
+	print("New scripts, relative preload, automatic state and editor defaults PASS")
 	var before := current_scene
 	host.send_scene("res://sample/main.tscn")
 	if await receive() or host.reload_status != "rejected" or current_scene != before:
@@ -134,7 +172,7 @@ func run():
 	quit()
 
 func receive(drop := false) -> bool:
-	for i in 800:
+	for i in 4000:
 		host.poll()
 		if drop and host.offset > 0:
 			client.peer.disconnect_from_host()

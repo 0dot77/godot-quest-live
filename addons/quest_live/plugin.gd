@@ -134,6 +134,7 @@ func _enter_tree() -> void:
 	_action(box, _tr("Check connection", "ADB 연결 확인"), _device.bind(false), "Search")
 	if FileAccess.file_exists("res://sample/main.tscn") and _package_default() == SAMPLE:
 		_action(box, _tr("Install & run sample", "샘플 설치 및 실행"), _install, "ArrowDown")
+	_action(box, _tr("Build, install & run", "빌드·설치 후 실행"), _rebuild, "Play").tooltip_text = _tr("Exports saved files and replaces the debug app. Restarts Quest Live.", "저장된 파일로 디버그 앱을 교체하고 다시 실행합니다.")
 	_hint(_tr("Install the updated debug APK once. Rebuild for native plugins or permissions.", "새 디버그 APK를 한 번 설치하세요. 권한·네이티브 플러그인 변경 시 다시 빌드하세요."))
 	box.add_child(HSeparator.new())
 	_heading("PippinVR · OpenXR")
@@ -310,6 +311,17 @@ func _install() -> void:
 		return
 	_device(true, false, apk)
 
+func _rebuild() -> void:
+	if worker.is_started():
+		return
+	_notice(_tr("Building saved project…", "저장한 프로젝트 빌드 중…"))
+	var job := ADB.rebuild.bind(path.text, serial.text, package_id.text.strip_edges(), exporter.key)
+	if worker.start(job) != OK:
+		_notice(_tr("Could not start build.", "빌드 시작 실패"), true)
+	else:
+		for button in device_actions:
+			button.disabled = true
+
 func _device(launch: bool, reconnect: bool = false, apk: String = "") -> void:
 	dock.make_visible()
 	if worker.is_started():
@@ -355,6 +367,8 @@ func _reload_feedback(root: Node) -> void:
 	match bridge.reload_status:
 		"":
 			return
+		"upgrade":
+			reload_info.text = _tr("Install the beta 3 debug build.", "베타 3 디버그 APK를 설치하세요.")
 		"queued":
 			reload_info.text = _tr("Waiting for an updated debug app", "새 수신기가 포함된 앱 연결 대기")
 		"applied":

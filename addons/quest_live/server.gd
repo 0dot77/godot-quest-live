@@ -122,8 +122,8 @@ func poll() -> void:
 		buffer = ""
 		pending_nonce = request.left(48)
 		_receipt(request[48], request.right(64))
-		confirmed = request.right(64) if request[48] in ["+", "Y"] else ""
-		failed = request.right(64) if request[48] in ["-", "N"] else ""
+		confirmed = request.right(64) if request[48] in ["+", "Y", "V"] else ""
+		failed = request.right(64) if request[48] in ["-", "N", "W"] else ""
 		if confirmed == body.sha256_text() and applied_ms < 0:
 			applied_ms = now - changed_at
 		reply_by = now + 250
@@ -141,7 +141,7 @@ func poll() -> void:
 		return
 	pending_nonce = ""
 	last_served = now
-	deadline = now + 1500
+	deadline = now + (15000 if payload.begins_with("!") else 1500)
 
 # A signed stop-and-wait transfer shares the live connection. Each chunk
 # fits the existing packet limit. A new save supersedes any partial upload.
@@ -160,8 +160,8 @@ func send_scene(path: String) -> void:
 	inflight = ""
 	var packer := preload("bundle.gd").new()
 	var bytes := packer.build(path)
-	if bytes.is_empty() or bytes.size() > 32 * 1024 * 1024:
-		reload_status = packer.error if packer.error else "Compressed scene exceeds 32 MiB"
+	if bytes.is_empty() or bytes.size() > 260 * 1024 * 1024:
+		reload_status = packer.error if packer.error else "Encoded scene exceeds 260 MiB"
 		return
 	dependencies = packer.paths
 	bundle = bytes
@@ -171,7 +171,9 @@ func send_scene(path: String) -> void:
 	reload_status = "queued"
 
 func _receipt(kind: String, digest: String) -> void:
-	capable = kind in ["Y", "N", "C", "D", "E"]
+	capable = kind in ["V", "W", "C", "D", "E"]
+	if not capable and not bundle.is_empty():
+		reload_status = "upgrade"
 	if not capable or revision.is_empty():
 		return
 	if digest == revision and kind in ["D", "E"]:

@@ -29,8 +29,15 @@ func _test_saved() -> void:
 	if bridge.bundle.is_empty():
 		get_tree().quit(1)
 		return
-	var result = bytes_to_var(bridge.bundle.decompress_dynamic(40000000, FileAccess.COMPRESSION_DEFLATE))
-	if not "NewBox" in result[2]["0.tscn"].get_string_from_utf8():
+	var bytes := bridge.bundle
+	var offset := 4 + bytes.decode_u32(0)
+	var result = bytes_to_var(bytes.slice(4, offset))
+	var scene_text := ""
+	for item in result[2]:
+		if item[0] == "0.tscn":
+			scene_text = bytes.slice(offset, offset + item[1]).decompress(item[2], FileAccess.COMPRESSION_ZSTD).get_string_from_utf8()
+		offset += item[1]
+	if not "NewBox" in scene_text:
 		get_tree().quit(1)
 		return
 	print("Editor save reload PASS")

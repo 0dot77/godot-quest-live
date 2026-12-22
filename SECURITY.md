@@ -9,3 +9,5 @@ Use Quest Live only with trusted project files, a trusted workstation and a deve
 - Release builds must omit the receiver and key. Check custom export filters and inspect the resulting archive. Disable the plugin when it is not needed to stop its localhost listener.
 
 Report vulnerabilities privately through GitHub's private vulnerability reporting feature when available. Do not put secrets, unredacted device logs, room captures, APKs or exploit details in public issues.
+
+Scene reload sends source code for referenced runtime scripts, plus their static dependencies. The debug client stages a partial transfer and extracted resources in app-private storage and removes them after loading. Forced termination may leave temporary files on the device. Avoid embedding secrets in scripts or assets.

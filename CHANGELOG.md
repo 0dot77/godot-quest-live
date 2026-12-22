@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.3
+
+- Bundle external GDScript and static dependencies with scenes. Preserve compatible variables across reloads and allow per-node state hooks.
+- Stream signed chunks to disk and decompress one file at a time. Support up to 256 MiB per scene and 128 MiB per file.
+- Build, install and start a debug APK from Setup. Upgrade the debug receiver once for the new protocol.
+
 ## 0.9.0-beta.2
 
 - Reload a saved scene manually or on save, with signed chunked transfers for new nodes, imported models, textures and materials.

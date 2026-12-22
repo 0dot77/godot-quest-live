@@ -3,7 +3,10 @@ extends RefCounted
 
 # Flatten external references into a private directory. Android cannot resolve
 # editor import paths, and mounting a PCK would permanently shadow res://.
-const LIMIT := 32 * 1024 * 1024
+const LIMIT := 256 * 1024 * 1024
+const FILE_LIMIT := 128 * 1024 * 1024
+var entries := []
+var references := RegEx.new()
 var files := {}
 var paths := {}
 var error := ""
@@ -17,11 +20,54 @@ func build(path: String) -> PackedByteArray:
 	DirAccess.make_dir_recursive_absolute(temp)
 	attribute.compile(' path="([^"]+)"')
 	uid.compile(' uid="[^"]+"')
+	# Skip comments and ordinary string literals. Only rewrite literal
+	# preload() and extends paths, never dynamic load expressions.
+	references.compile("""(?m)#[^\\n]*|(?:\\bpreload\\s*\\(\\s*|^\\s*extends\\s+)["']([^"'\\n]+)["']|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'""")
 	var entry := _pack(path)
 	DirAccess.remove_absolute(temp)
 	if not error.is_empty() or entry.is_empty():
 		return PackedByteArray()
-	return var_to_bytes([path, entry, files]).compress(FileAccess.COMPRESSION_DEFLATE)
+	var header := var_to_bytes([path, entry, entries])
+	var result := PackedByteArray()
+	result.resize(4)
+	result.encode_u32(0, header.size())
+	result.append_array(header)
+	for item in entries:
+		result.append_array(files[item[0]])
+	files.clear()
+	return result
+
+func _store(path: String, name: String, bytes: PackedByteArray) -> String:
+	total += bytes.size()
+	if total > LIMIT or bytes.size() > FILE_LIMIT or bytes.is_empty():
+		error = "Empty resource, file above 128 MiB or scene above 256 MiB · " + path
+		return ""
+	var encoded := bytes.compress(FileAccess.COMPRESSION_ZSTD)
+	entries.append([name, encoded.size(), bytes.size(), path if name.ends_with(".gd") else ""])
+	files[name] = encoded
+	return name
+
+func _script(path: String) -> String:
+	var name := str(paths.size()) + ".gd"
+	paths[path] = name
+	var source := FileAccess.get_file_as_string(path)
+	var matches := references.search_all(source)
+	matches.reverse()
+	for found in matches:
+		var dep: String = found.get_string(1)
+		if dep.is_empty():
+			continue
+		if dep.begins_with("uid://"):
+			dep = ResourceUID.get_id_path(ResourceUID.text_to_id(dep))
+		elif not dep.begins_with("res://"):
+			dep = path.get_base_dir().path_join(dep).simplify_path()
+		if dep.begins_with("res://addons/quest_live/"):
+			continue
+		var local := _pack(dep)
+		if local.is_empty():
+			return ""
+		source = source.left(found.get_start(1)) + local + source.substr(found.get_end(1))
+	return _store(path, name, source.to_utf8_buffer())
 
 func _pack(path: String) -> String:
 	if paths.has(path):
@@ -29,6 +75,8 @@ func _pack(path: String) -> String:
 	if not path.begins_with("res://") or path.simplify_path() != path or paths.size() >= 512:
 		error = "Unsupported dependency or too many files · " + path
 		return ""
+	if path.ends_with(".gd"):
+		return _script(path)
 	var resource := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	if resource == null:
 		error = "Cannot load · " + path
@@ -61,18 +109,12 @@ func _pack(path: String) -> String:
 					error = "Missing dependency path · " + path
 					return ""
 				var dep := match_path.get_string(1)
-				# Scripts retain the project's preload graph and global classes.
 				line = uid.sub(line, "")
-				if not dep.ends_with(".gd"):
+				if not dep.begins_with("res://addons/quest_live/"):
 					var local := _pack(dep)
 					if local.is_empty():
 						return ""
 					line = line.replace(match_path.get_string(), ' path="' + local + '"')
 				lines[i] = line
 		bytes = "\n".join(lines).to_utf8_buffer()
-	total += bytes.size()
-	if total > LIMIT or bytes.is_empty():
-		error = "Empty file or scene above 32 MiB · " + path
-		return ""
-	files[name] = bytes
-	return name
+	return _store(path, name, bytes)

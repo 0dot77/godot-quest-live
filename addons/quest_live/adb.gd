@@ -112,3 +112,34 @@ static func _failure(step: String, command: Dictionary) -> Dictionary:
 
 static func _result(ok: bool, message: String) -> Dictionary:
 	return {"ok": ok, "message": message}
+
+# Worker entry point. Only install a freshly exported debug build from the
+# matching project and receiver. Never run arbitrary preset names via a shell.
+static func rebuild(adb_path: String, serial: String, package: String, key: PackedByteArray) -> Dictionary:
+	var config := ConfigFile.new()
+	if config.load("res://export_presets.cfg") != OK:
+		return _result(false, "Create an Android export preset first.")
+	var matches := PackedStringArray()
+	for section in config.get_sections():
+		if config.get_value(section, "platform", "") == "Android" and config.get_value(section + ".options", "package/unique_name", "") == package:
+			matches.append(config.get_value(section, "name", ""))
+	if matches.size() != 1 or matches[0].is_empty() or matches[0].begins_with("-") or package.is_empty() or "$" in package:
+		return _result(false, "Use one Android preset with this exact package ID.")
+	var ready := run(adb_path, serial, package, false)
+	if not ready.ok:
+		return ready
+	var apk := ProjectSettings.globalize_path("res://.godot/quest-live-%d.apk" % Time.get_ticks_usec())
+	var output := []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--xr-mode", "off", "--path", ProjectSettings.globalize_path("res://"), "--export-debug", matches[0], apk], output, true)
+	var result := _result(false, "Debug export failed. Check Android export settings and build templates.")
+	var zip := ZIPReader.new()
+	if code == 0 and zip.open(apk) == OK:
+		var valid := key.size() == 32 and zip.read_file("assets/quest_live.key") == key and zip.read_file("assets/quest_live.client") == FileAccess.get_file_as_bytes("res://addons/quest_live/client.gd.txt")
+		zip.close()
+		if valid:
+			result = run(adb_path, serial, package, true, false, apk)
+		else:
+			result = _result(false, "Debug receiver or project key mismatch. Installation skipped.")
+	if FileAccess.file_exists(apk):
+		DirAccess.remove_absolute(apk)
+	return result
