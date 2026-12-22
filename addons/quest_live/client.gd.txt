@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 				return
 	if not sent:
 		peer.set_no_delay(true)
-		nonce = "QL2:" + Crypto.new().generate_random_bytes(22).hex_encode()
+		nonce = "QL2:H:" + Crypto.new().generate_random_bytes(21).hex_encode()
 		var receipt := ("W" + rejected.sha256_text()) if rejected != "" else ("V" + last.sha256_text())
 		if not upstream.is_empty():
 			receipt = "U" + upstream.sha256_text()
@@ -455,17 +455,42 @@ func _respond(encoded: String) -> bool:
 		return false
 	var cmd: Array = packet[1]
 	var result = "Scene mismatch"
-	if cmd.size() == 2 and cmd[0] == "edit" and cmd[1] == get_parent().scene_file_path:
-		edit_until = Time.get_ticks_msec() + 750
-		_finish_placement()
-		result = gesture
-		if not gesture.is_empty() and gesture[3]:
-			awaiting_pose = gesture[0]
-			gesture = []
+	var tracking: bool = cmd.size() == 4 and cmd[0] == "head" and cmd[2] is bool and cmd[3] is String
+	if (tracking or (cmd.size() == 2 and cmd[0] == "edit")) and cmd[1] == get_parent().scene_file_path:
+		result = []
+		if not tracking or cmd[2]:
+			edit_until = Time.get_ticks_msec() + 750
+			_finish_placement()
+			result = gesture
+			if not gesture.is_empty() and gesture[3]:
+				awaiting_pose = gesture[0]
+				gesture = []
+		elif edit_until:
+			_reset_return()
+		if tracking:
+			var correction := Transform3D.IDENTITY
+			var scene := get_parent() as Node3D
+			if scene and cmd[3] == scan_id and scan_id and not is_zero_approx(scene.global_basis.determinant()):
+				correction = scene.global_transform.affine_inverse() * scan_frame
+			result = [result, _head_pose(), correction]
 	elif cmd.size() == 4 and cmd[0] == "room" and cmd[1] == get_parent().scene_file_path and cmd[2] is String and cmd[3] is int:
 		result = _room_chunk(cmd[2], cmd[3])
 	upstream = Marshalls.raw_to_base64(var_to_bytes([packet[0], result]))
 	return true
+
+var scan_id := ""
+var scan_frame := Transform3D.IDENTITY
+
+func _head_pose() -> Variant:
+	var scene := get_parent() as Node3D
+	var camera := get_viewport().get_camera_3d() as XRCamera3D
+	if not scene or not camera or not scene.is_ancestor_of(camera) or not get_viewport().use_xr or is_zero_approx(scene.global_basis.determinant()):
+		return null
+	var tracker := XRServer.get_tracker(&"head") as XRPositionalTracker
+	var pose := tracker.get_pose(&"default") if tracker else null
+	if not pose or not pose.has_tracking_data:
+		return null
+	return scene.global_transform.affine_inverse() * camera.global_transform
 
 func _room_chunk(id: String, cursor: int) -> Variant:
 	if cursor == 0:
@@ -482,6 +507,9 @@ func _room_chunk(id: String, cursor: int) -> Variant:
 		if not vertices is PackedVector3Array or not indices is PackedInt32Array or vertices.size() > 200000 or indices.size() > 600000:
 			return "Room exceeds mesh limits"
 		room_id = id
+		if get_parent() is Node3D:
+			scan_frame = get_parent().global_transform
+			scan_id = id
 		room_bytes = vertices.to_byte_array()
 		room_bytes.append_array(indices.to_byte_array())
 		room_bytes = PackedInt32Array([vertices.size(), indices.size()]).to_byte_array() + room_bytes

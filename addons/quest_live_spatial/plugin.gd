@@ -10,6 +10,10 @@ var status: Label
 var info: Label
 var progress: ProgressBar
 var editing: CheckBox
+var follow: CheckBox
+var head_status: Label
+var display: OptionButton
+var height: HSlider
 var fetch: Button
 var save: Button
 var open: Button
@@ -70,6 +74,24 @@ func _enter_tree() -> void:
 	progress = ProgressBar.new()
 	list.add_child(progress)
 	info = _label("")
+	display = OptionButton.new()
+	display.add_item(_t("Interior · cutaway", "실내 · 앞벽 숨김"))
+	display.add_item(_t("Reverse faces", "반대 면 보기"))
+	display.add_item(_t("Solid · both sides", "전체 · 양면 보기"))
+	list.add_child(display)
+	_label(_t("Section height", "단면 높이"))
+	height = HSlider.new()
+	height.min_value = 5
+	height.max_value = 100
+	height.value = 100
+	list.add_child(height)
+	display.item_selected.connect(func(mode): session.style_room(mode, height.value / 100.0))
+	height.value_changed.connect(func(value): session.style_room(display.selected, value / 100.0))
+	follow = CheckBox.new()
+	follow.text = _t("Show Quest pose", "Quest 위치와 방향 표시")
+	follow.toggled.connect(session.track)
+	list.add_child(follow)
+	head_status = _label("")
 	open = _button(_t("Open scan…", "스캔 열기…"), "Folder", _choose.bind(false))
 	save = _button(_t("Save scan…", "스캔 파일 저장…"), "Save", _choose.bind(true))
 	clear = _button(_t("Clear preview", "미리보기 지우기"), "Clear", session.clear_room)
@@ -128,7 +150,7 @@ func _detach() -> void:
 		bridge.extension = null
 	bridge = null
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var base := EditorInterface.get_base_control()
 	var current = base.get_meta(BRIDGE) if base.has_meta(BRIDGE) else null
 	var scene := EditorInterface.get_edited_scene_root() as Node3D
@@ -136,6 +158,7 @@ func _process(_delta: float) -> void:
 	if id != selected_root:
 		selected_root = id
 		editing.button_pressed = false
+		follow.button_pressed = false
 		session.reset(scene)
 	if bridge != current:
 		_detach()
@@ -146,17 +169,27 @@ func _process(_delta: float) -> void:
 	var online: bool = bridge != null and bridge.peer != null and bridge.supports_return and Time.get_ticks_msec() - bridge.last_served < 2000
 	var link: int = bridge.connections if online else -1
 	if connection != link or not bridge:
+		follow.button_pressed = false
 		if editing.button_pressed or session.transfer:
 			editing.button_pressed = false
 			session.cancel()
 		connection = link
-	session.tick()
+	session.tick(delta)
 	var ready: bool = online and scene != null and not scene.scene_file_path.is_empty()
 	status.text = _t("Open a 3D scene", "3D 씬을 여세요") if not scene else (_t("Connected · ADB", "ADB 연결됨") if ready else _t("Offline · open a saved scan", "오프라인 · 저장한 스캔 열기"))
 	if scene and scene.scene_file_path.is_empty():
 		status.text = _t("Save scene to connect", "씬을 저장하면 연결됩니다")
 	elif bridge and bridge.peer and not bridge.supports_return and bridge.last_served:
 		status.text = _t("Update the debug APK", "디버그 APK를 업데이트하세요")
+	var capable: bool = online and "supports_pose" in bridge and bridge.supports_pose
+	follow.disabled = not ready or not capable or not session.transfer.is_empty()
+	head_status.visible = follow.button_pressed or (ready and not capable)
+	if not capable:
+		head_status.text = _t("Update the debug APK for tracking", "위치 표시에는 새 디버그 APK가 필요합니다")
+	elif is_instance_valid(session.headset):
+		head_status.text = _t("Tracking · orange arrow", "추적 중 · 주황색 화살표")
+	else:
+		head_status.text = _t("Waiting for headset tracking", "헤드셋 추적 대기 중")
 	fetch.disabled = not ready
 	fetch.text = _t("Cancel import", "가져오기 취소") if session.transfer else _t("Import from Quest", "Quest에서 가져오기")
 	progress.visible = not session.transfer.is_empty()

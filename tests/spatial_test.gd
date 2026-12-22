@@ -48,6 +48,7 @@ func run() -> void:
 	var hand := device.get_node("Cube") as Node3D
 	var script := GDScript.new()
 	script.source_code = FileAccess.get_file_as_string("res://addons/quest_live/client.gd.txt")
+	script.source_code = script.source_code.replace("func _head_pose() -> Variant:", "var simulated_head = null\nfunc _head_pose() -> Variant:\n\treturn simulated_head\nfunc _native_head_pose() -> Variant:")
 	if script.reload() != OK:
 		quit(1)
 		return
@@ -67,8 +68,28 @@ func run() -> void:
 	session.request_room()
 	await pump(50)
 	check(device.reads == 1 and session.data.size() == 144020 and is_instance_valid(session.room), "Multi-chunk mesh " + session.message)
+	check(host.supports_pose and not session.tracking, "Tracking requires opt-in")
+	session.style_room(2, 0.65)
+	check(session.room.material_override is ShaderMaterial and session.room.material_override.get_shader_parameter("side") == 2, "Opaque room shader")
+	client.simulated_head = Transform3D(Basis.IDENTITY, Vector3(0, 1.65, 0))
+	device.position.x = 1.0
+	session.track(true)
+	await pump(14)
+	check(is_instance_valid(session.headset) and session.headset.position == client.simulated_head.origin and not client.quest_edit_enabled(), "Head tracking without edit permission")
+	check(session.room.position.x == -1.0, "Room follows recenter")
+	client.simulated_head.origin.z = -0.2
+	await pump(12)
+	check(session.headset.position.z < -0.1, "Live head moves")
 	var scene_file := PackedScene.new()
 	check(scene_file.pack(scene) == OK and scene_file.get_state().get_node_count() == 2, "Preview is not serialized")
+	client.simulated_head = null
+	await pump(12)
+	check(not is_instance_valid(session.headset), "Hide untracked head")
+	client.simulated_head = Transform3D.IDENTITY
+	await pump(9)
+	check(is_instance_valid(session.headset), "Tracking resumes")
+	session.track(false)
+	check(not is_instance_valid(session.headset), "Opt-out removes the marker immediately")
 	var path := "user://fixture.qlroom"
 	check(session.save_room(path), "Save")
 	session.clear_room()
@@ -80,6 +101,7 @@ func run() -> void:
 	bad.encode_float(8, NAN)
 	bad.encode_s32(8 + 12000 * 12, 0)
 	check(not session.show_room(bad), "Reject nonfinite points")
+	session.track(true)
 	session.editing = true
 	await pump(12)
 	check(client.quest_edit_enabled(), "Editing enabled")

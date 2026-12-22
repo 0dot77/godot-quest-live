@@ -22,6 +22,7 @@ var requested_revision := -1
 func reset(scene: Node3D) -> void:
 	cancel()
 	clear_room()
+	track(false)
 	editing = false
 	root = scene
 	message = ""
@@ -38,10 +39,16 @@ func clear_room() -> void:
 	if is_instance_valid(room):
 		room.free()
 	room = null
+	scan_id = ""
 	data.clear()
 
-func tick() -> void:
+func tick(delta := 0.016) -> void:
 	var now := Time.get_ticks_msec()
+	if is_instance_valid(headset):
+		if now > head_until:
+			_hide_head()
+		else:
+			headset.transform = headset.transform.interpolate_with(destination, 1.0 - exp(-32.0 * delta))
 	if transfer and now > deadline:
 		cancel("Room transfer timed out")
 	if is_instance_valid(ghost) and now > ghost_until:
@@ -59,6 +66,9 @@ func command() -> Array:
 	if transfer:
 		operation = "room"
 		return ["room", root.scene_file_path, transfer, partial.size()]
+	if tracking:
+		operation = "head"
+		return ["head", root.scene_file_path, editing, scan_id]
 	if editing:
 		operation = "edit"
 		return ["edit", root.scene_file_path]
@@ -71,6 +81,10 @@ func receive(reply: Variant) -> void:
 		cancel(reply.left(160))
 	elif operation == "room" and transfer:
 		_chunk(reply)
+	elif operation == "head" and tracking and reply is Array and reply.size() == 3:
+		_update_head(reply[1], reply[2])
+		if editing and reply[0] is Array and not reply[0].is_empty():
+			_place(reply[0])
 	elif operation == "edit" and editing and reply is Array and not reply.is_empty():
 		_place(reply)
 
@@ -89,7 +103,8 @@ func _chunk(reply: Variant) -> void:
 		var bytes := partial
 		partial = PackedByteArray()
 		cancel()
-		show_room(bytes)
+		if show_room(bytes):
+			scan_id = reply[0]
 
 # Fixed-size little-endian float32 / int32 buffers. Never load a resource
 # or deserialize an object from a room file.
@@ -118,6 +133,7 @@ func show_room(bytes: PackedByteArray) -> bool:
 	clear_room()
 	room = _overlay(mesh, Color("48cfc64d"))
 	room.name = "RoomPreview"
+	style_room(surface_mode, cut_fraction)
 	data = bytes
 	message = ""
 	return true
@@ -191,3 +207,85 @@ func _place(update: Array) -> void:
 		ghost.mesh = mesh
 	ghost.global_transform = parent.global_transform * pose
 	ghost_until = Time.get_ticks_msec() + 750
+
+var surface_mode := 0
+var cut_fraction := 1.0
+var scan_id := ""
+var tracking := false
+var headset: Node3D
+var head_until := 0
+var destination := Transform3D.IDENTITY
+
+func style_room(mode: int, fraction: float) -> void:
+	surface_mode = mode
+	cut_fraction = clampf(fraction, 0.0, 1.0)
+	if not is_instance_valid(room):
+		return
+	var material := room.material_override as ShaderMaterial
+	if not material:
+		material = ShaderMaterial.new()
+		material.shader = preload("room.gdshader")
+		room.material_override = material
+	var box := room.mesh.get_aabb()
+	material.set_shader_parameter("side", mode)
+	material.set_shader_parameter("cut_height", lerpf(box.position.y, box.end.y, cut_fraction) + 0.001)
+
+func track(enabled: bool) -> void:
+	tracking = enabled
+	revision += 1
+	if not enabled:
+		_hide_head()
+
+func _hide_head() -> void:
+	if is_instance_valid(headset):
+		headset.free()
+	headset = null
+	head_until = 0
+
+func _part(mesh: Mesh, point: Vector3, color: Color) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = point
+	if mesh is CylinderMesh:
+		part.rotation.x = -PI / 2
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	mat.no_depth_test = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = 4
+	part.material_override = mat
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	headset.add_child(part, false, Node.INTERNAL_MODE_BACK)
+
+func _make_head() -> void:
+	headset = Node3D.new()
+	headset.name = "QuestHeadPreview"
+	root.add_child(headset, false, Node.INTERNAL_MODE_BACK)
+	var visor := BoxMesh.new()
+	visor.size = Vector3(0.23, 0.125, 0.125)
+	_part(visor, Vector3.ZERO, Color("ff9f31"))
+	var ray := CylinderMesh.new()
+	ray.top_radius = 0.011
+	ray.bottom_radius = 0.011
+	ray.height = 0.52
+	_part(ray, Vector3(0, 0, -0.32), Color("ffe3a1"))
+	var tip := CylinderMesh.new()
+	tip.top_radius = 0
+	tip.bottom_radius = 0.065
+	tip.height = 0.15
+	_part(tip, Vector3(0, 0, -0.65), Color("ffac39"))
+
+func _update_head(pose: Variant, correction: Variant) -> void:
+	if not pose is Transform3D or not pose.is_finite() or pose.origin.length_squared() > 1000000 or not pose.basis.determinant() > 0.000001:
+		_hide_head()
+		return
+	if scan_id and is_instance_valid(room) and correction is Transform3D and correction.is_finite() and absf(correction.basis.determinant()) > 0.000001:
+		room.transform = correction
+	destination = pose.orthonormalized()
+	if not is_instance_valid(headset):
+		_make_head()
+		headset.transform = destination
+	elif headset.position.distance_squared_to(destination.origin) > 0.25:
+		headset.transform = destination
+	head_until = Time.get_ticks_msec() + 500
