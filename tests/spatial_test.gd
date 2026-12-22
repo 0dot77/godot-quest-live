@@ -166,6 +166,18 @@ func test_inputs() -> void:
 	hand.set_hand_joint_flags(5, 0)
 	await pump(10)
 	check(left.count == 49, "Lost fingertip and its bone disappear")
+	var touch := XRControllerTracker.new()
+	touch.name = &"left_hand"
+	touch.type = XRServer.TRACKER_CONTROLLER
+	touch.profile = "/interaction_profiles/oculus/touch_controller"
+	touch.set_pose(&"grip", Transform3D.IDENTITY, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
+	XRServer.add_tracker(touch)
+	await pump(10)
+	check(left.kind == "controller", "Tracked Touch wins over simultaneous optical joints")
+	touch.invalidate_pose(&"grip")
+	await pump(10)
+	check(left.kind == "hand", "Inactive Touch falls back to hand")
+	XRServer.remove_tracker(touch)
 	hand.hand_tracking_source = XRHandTracker.HAND_TRACKING_SOURCE_CONTROLLER
 	right.invalidate_pose(&"grip")
 	await pump(10)

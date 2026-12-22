@@ -510,6 +510,14 @@ func _input_poses() -> Array:
 	return [_input_side(0, local), _input_side(1, local)]
 
 func _input_side(side: int, local: Transform3D) -> Variant:
+	var controller := XRServer.get_tracker(&"left_hand" if side == 0 else &"right_hand") as XRPositionalTracker
+	var profile := String(controller.profile).to_lower() if controller else ""
+	var physical := "controller" in profile or "touch" in profile
+	var poses = _controller_poses(controller, local) if controller and not "hand_interaction" in profile else null
+	# Quest can keep reporting optical joints while Touch is active.
+	# Prefer a tracked physical controller, but not an emulated hand ray.
+	if physical and poses != null:
+		return poses
 	var hand := XRServer.get_tracker(&"/user/hand_tracker/left" if side == 0 else &"/user/hand_tracker/right") as XRHandTracker
 	if hand and hand.has_tracking_data and hand.hand_tracking_source in [XRHandTracker.HAND_TRACKING_SOURCE_UNOBSTRUCTED, XRHandTracker.HAND_TRACKING_SOURCE_UNKNOWN]:
 		var valid := 0
@@ -523,15 +531,19 @@ func _input_side(side: int, local: Transform3D) -> Variant:
 					valid |= 1 << i
 		if valid:
 			return [valid, points]
-	var controller := XRServer.get_tracker(&"left_hand" if side == 0 else &"right_hand") as XRControllerTracker
-	if not controller:
-		return null
+	return poses
+
+func _controller_poses(controller: XRPositionalTracker, local: Transform3D) -> Variant:
 	var grip := controller.get_pose(&"grip")
+	if not grip or not grip.has_tracking_data:
+		grip = controller.get_pose(&"grip_pose")
 	if not grip or not grip.has_tracking_data:
 		grip = controller.get_pose(&"default")
 	if not grip or not grip.has_tracking_data:
 		return null
 	var aim := controller.get_pose(&"aim")
+	if not aim or not aim.has_tracking_data:
+		aim = controller.get_pose(&"aim_pose")
 	var pose := local * grip.get_adjusted_transform()
 	return [pose, local * aim.get_adjusted_transform() if aim and aim.has_tracking_data else pose]
 
