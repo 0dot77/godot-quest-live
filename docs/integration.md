@@ -31,11 +31,15 @@ Save the behavior file to send a replacement. Use a zero-argument constructor an
 
 ## Reload a saved scene
 
-Install a debug export built with the beta 3 receiver. Open the scene matching the running SceneTree.current_scene. Save the scene and choose **Live → Reload saved scene**. Enable **Reload on save** to repeat on scene saves. After the first transfer the editor also watches saved or reimported dependencies. This option is local to the project and off by default. It can replace runtime state, so leave it off for uninterrupted transform editing.
+Install a debug export built with the 1.0 receiver. Open the scene matching the running SceneTree.current_scene. Save the scene and choose **Live → Reload saved scene**. Enable **Reload on save** to repeat on scene saves. After the first transfer the editor also watches saved or reimported dependencies. This option is local to the project and off by default. It can replace runtime state, so leave it off for uninterrupted transform editing.
 
 Add, remove, rename and reparent nodes, update groups, or replace a referenced model, material or texture. Imported models are serialized as Godot scenes. External textures are decoded to images. The transfer includes up to 512 files, 128 MiB per file and 256 MiB total before compression. Signed chunks stream to a temporary file on the headset. Files are decompressed individually. Plan for free disk space for the transfer and extracted files. Large scenes can stall the editor or headset during packing and loading. Texture decompression can change memory use or quality.
 
 The scene path and root class must match. Attach the client to the current scene root. Keep an XRCamera3D inside the scene in XR. The receiver stages the replacement before switching, then runs the new scene's initialization. For nodes with matching paths, native classes and script paths, the client automatically restores public, non-exported GDScript variables with matching declared types after ready. This covers numbers, booleans, strings, colors, vectors, quaternions and transforms. Use a leading underscore for fields that should reset, or add boolean metadata `quest_reset` to skip a node. Implement `quest_save()` and `quest_restore(value)` on any node to replace automatic transfer for that node, including arrays and dictionaries. Return data independent of old nodes. Reconnect runtime signals in the new scene. Object identities and arbitrary state are not preserved. Errors in constructors or callbacks cannot be rolled back.
+
+## Interrupted transfers
+
+The dock shows transfer progress and the time from requesting a reload through acknowledgment. Saving a newer revision supersedes an unfinished transfer. Switching scene tabs cancels a pending transfer. Cancel before the final chunk is sent. The receiver discards the partial file on the next authenticated non-scene response. If the tunnel breaks, use **Reconnect USB**. The same app and editor can resume the same revision at a chunk boundary. Restarting a process loses this progress.
 
 ## Rebuild and recovery
 

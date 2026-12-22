@@ -1,6 +1,6 @@
 # Quest Live
 
-Godot 4.8 · Editor addon · MIT · 0.9.0-beta.3
+Godot 4.8 · Editor addon · MIT · 1.0.0
 Tags — XR, Quest, Android, live editing, OpenXR
 
 ## Summary

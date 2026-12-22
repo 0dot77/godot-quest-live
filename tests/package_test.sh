@@ -14,7 +14,7 @@ source_root="$PWD"
 cd "$work"
 check() {
     "$godot" --headless --xr-mode off "$@" 2>&1 | tee run.log
-    if grep -Eq 'SCRIPT ERROR|Failed to load script|Failed to load plugin' run.log; then exit 1; fi
+    if grep -Eq 'ERROR:|Failed to load script|Failed to load plugin' run.log; then exit 1; fi
 }
 cat > project.godot <<'PROJECT'
 config_version=5
@@ -23,6 +23,16 @@ config/name="Empty Quest Live project"
 [editor_plugins]
 enabled=PackedStringArray("res://addons/quest_live/plugin.cfg")
 PROJECT
+cat > export_presets.cfg <<'PRESET'
+[preset.0]
+name="Second project"
+platform="Android"
+export_filter="all_resources"
+include_filter=""
+exclude_filter=""
+[preset.0.options]
+package/unique_name="org.example.secondproject"
+PRESET
 check --import
 grep -q 'quest_live' .godot/editor/project_metadata.cfg
 cd "$source_root"
@@ -33,6 +43,7 @@ export QUEST_FIXTURE_DIR="$(pwd -P)"
 check -s tests/generate_model.gd
 check --import
 check --editor --quit-after 40 sample/main.tscn
+check --quit-after 10
 for suite in live adb runtime iteration reload; do
     check --max-fps 90 -s "tests/${suite}_test.gd"
 done

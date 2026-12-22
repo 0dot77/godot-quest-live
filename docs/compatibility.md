@@ -63,3 +63,13 @@ Desktop tests separately cover saving an edited scene through the editor, import
 The debug build worker exported and installed the sample on Quest 3. A separate test host sent a generated textured GLB, a new node script and a relative preload that were absent from the APK. Device logs reported an ArrayMesh and a texture. The dependency value changed from 19 to 23 while the runtime score remained 81. The original scene was restored. The process ID stayed the same.
 
 A second transfer of 38,543,672 bytes included a hidden 3584 × 3584 RGB texture. The headset reported 38,535,168 image bytes. The host restored the original scene in the same connection. These are log checks. No visual assessment or upper-limit memory benchmark was performed. The local test compares the complete pixel data after reconnect. Run it with Godot 4.8 using `--headless --xr-mode off --max-fps 240 -s tests/reload_test.gd -- --large`.
+
+## 1.0.0 · Native Quest USB · 2026-12-22
+
+On Quest 3 with the 1.0 debug receiver, one Android process applied ten successive scene revisions and the original scene. Each revision included a generated textured GLB, a hidden 512 × 512 RGB texture and a script dependency. The headset reported a mesh and texture on every revision. The dependency output advanced from 19 through 28 and the restored counter advanced from 1 through 10.
+
+The initial send overlapped app startup and took 4,075 ms. A deliberate TCP disconnect on the fourth transfer resumed at byte 270,000 and completed in 245 ms. The median request-to-acknowledgment time across the nine transfers without a forced disconnect was 227 ms, including startup. The final restore took 64 ms. These measurements include packaging and acknowledgment. They do not measure displayed pixels, motion-to-photon latency, a physical cable pull, or headset sleep recovery.
+
+To repeat, connect one authorized development Quest with the matching sample installed and its private debug APK at `build/quest.apk`. Run `tests/device_reload.sh` from the repository. It restarts the sample, routes port 6088 to an isolated test host and restores the normal mapping on exit. If the test is interrupted, restart the app to restore the packaged scene. Only run it on a test session.
+
+PippinVR 1.2.0 desktop preview was probed separately. Explicitly uninitializing OpenXR in a disposable sample still produced XR_ERROR_SESSION_NOT_STOPPING and a shutdown timeout. The workaround was discarded. Desktop USB Direct, visual occlusion, denied permissions and headset sleep still need manual validation.

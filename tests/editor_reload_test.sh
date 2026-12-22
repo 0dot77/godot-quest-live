@@ -23,6 +23,19 @@ func _test_saved() -> void:
 	node.mesh = BoxMesh.new()
 	scene.add_child(node)
 	node.owner = scene
+	var selection := EditorInterface.get_selection()
+	selection.clear()
+	selection.add_node(node)
+	_mark_selected(true)
+	var manager := get_undo_redo()
+	var history := manager.get_history_undo_redo(manager.get_object_history_id(node))
+	if not node.is_in_group("quest_live") or not history.undo() or node.is_in_group("quest_live"):
+		get_tree().quit(1)
+		return
+	if not history.redo() or not node.is_in_group("quest_live"):
+		get_tree().quit(1)
+		return
+	print("Editor sync Undo/Redo PASS")
 	auto_reload.button_pressed = true
 	EditorInterface.save_scene_as(scene.scene_file_path, false)
 	await get_tree().create_timer(0.8).timeout

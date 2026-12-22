@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0 · 2026-12-22
+
+The supported workflow is native Quest USB editing with Godot 4.8 on macOS. Upgrade the editor addon and Android debug receiver together.
+
+- Resume an interrupted scene transfer and cancel an upload before the final chunk. A newer save replaces the queued revision.
+- Send data without blocking the editor on a sleeping peer. Stop resending rejected property updates until the content changes.
+- Show progress, elapsed time and specific guidance for a mismatched scene, script failure or missing XR camera.
+- Verify repeated textured model and script replacement, state retention and reconnect on Quest 3. Keep PippinVR preview experimental because its shutdown can stall.
+
 ## 0.9.0-beta.3
 
 - Bundle external GDScript and static dependencies with scenes. Preserve compatible variables across reloads and allow per-node state hooks.

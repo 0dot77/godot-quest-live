@@ -56,6 +56,9 @@ func _process(delta: float) -> void:
 		next = now + 1000
 		buffer = ""
 		sent = false
+		if incoming:
+			# A signed resume cursor belongs to this exact staged scene.
+			transfer_receipt = "R" + revision.left(56) + ("%08x" % incoming.get_position())
 		peer.connect_to_host("127.0.0.1", port)
 		return
 	if status != StreamPeerTCP.STATUS_CONNECTED:
@@ -90,6 +93,8 @@ func accept_packet(packet: String) -> bool:
 		return false
 	if body.begins_with("!"):
 		return _receive_scene(body)
+	if incoming:
+		_discard()
 	if body == "=":
 		return not last.is_empty()
 	if last == body:
@@ -257,18 +262,24 @@ func _replace_scene(size: int) -> bool:
 	var tree := get_tree()
 	var old := get_parent()
 	var length := incoming.get_32()
-	if old != tree.current_scene or length <= 0 or length > mini(size - 4, 524288):
+	if length <= 0 or length > mini(size - 4, 524288):
 		return false
 	var data = bytes_to_var(incoming.get_buffer(length))
-	if not data is Array or data.size() != 3 or data[0] != old.scene_file_path or data[1] != "0.tscn" or not data[2] is Array or data[2].size() > 512:
+	if not data is Array or data.size() != 3 or data[1] != "0.tscn" or not data[2] is Array or data[2].size() > 512:
+		return false
+	if old != tree.current_scene or data[0] != old.scene_file_path:
+		transfer_receipt = "P" + revision
 		return false
 	var dir := "user://quest-live-" + revision
 	if DirAccess.make_dir_recursive_absolute(dir) != OK:
 		return false
 	var scripts := {}
 	var packed: PackedScene
-	if _extract(data[2], dir, scripts, size) and _scripts_valid(scripts):
-		packed = ResourceLoader.load(dir.path_join(data[1]), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if _extract(data[2], dir, scripts, size):
+		if _scripts_valid(scripts):
+			packed = ResourceLoader.load(dir.path_join(data[1]), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+		else:
+			transfer_receipt = "K" + revision
 	for file in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(file))
 	DirAccess.remove_absolute(dir)
@@ -283,6 +294,7 @@ func _replace_scene(size: int) -> bool:
 	var xr := tree.root.use_xr
 	var cameras := fresh.find_children("*", "XRCamera3D", true, false)
 	if xr and cameras.is_empty():
+		transfer_receipt = "X" + revision
 		fresh.free()
 		return false
 	switching = true

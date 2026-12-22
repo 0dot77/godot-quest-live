@@ -1,10 +1,10 @@
-# Godot Quest Live · 0.9.0-beta.3
+# Godot Quest Live · 1.0.0
 
 ![Quest Live](docs/store/thumbnail.png)
 
 [한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
 
-An experimental Godot 4.8 editor plugin for iterating on Quest from a Mac. The goal is to keep the headset on and the XR session running while editing a scene and its code. **Quest 3 acknowledged 40/40 native USB edits in one app process.** See the [hardware results](docs/compatibility.md) for scope and remaining visual checks. The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
+Edit a running Quest app over USB from Godot 4.8 on macOS. Version 1.0 targets native Android debug builds. The optional PippinVR desktop preview is experimental. **Quest 3 acknowledged 40/40 native USB edits in one app process.** See the [hardware results](docs/compatibility.md) for scope and remaining visual checks. The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
 
 ## Install in an existing project
 
@@ -14,7 +14,11 @@ The ZIP contains only the addon. For the sample, use the full repository. Read t
 
 ## Scene hot reload
 
-Install the beta 3 debug receiver once with **Setup → Build, install & run** or a manual Android debug export. Save the running scene, then use **Live → Reload saved scene** or enable **Reload on save**. Add or remove nodes, swap a model, change a material or update sync groups without reinstalling. The scene is recreated inside the app. Compatible script variables survive automatically. Use per-node state hooks for custom data. See [supported assets and limits](docs/integration.md#reload-a-saved-scene).
+Install the 1.0 debug receiver once with **Setup → Build, install & run** or a manual Android debug export. Save the running scene, then use **Live → Reload saved scene** or enable **Reload on save**. Add or remove nodes, swap a model, change a material or update sync groups without reinstalling. The scene is recreated inside the app. Compatible script variables survive automatically. Use per-node state hooks for custom data. See [supported assets and limits](docs/integration.md#reload-a-saved-scene).
+
+### Upgrade and recover
+
+Save work and close the editor before replacing the addon. Rebuild the debug app once for 1.0. Keep both processes running after a cable interruption. Use **Reconnect USB** to restore forwarding and resume a partial upload. **Cancel transfer** keeps the current scene until the last chunk has been sent. See the [device test log](docs/compatibility.md) for timing and limitations.
 
 ## Start locally
 
@@ -50,7 +54,7 @@ Follow the [USB Direct setup](docs/vr.md). Connect in PippinVR, close the ordina
 | Y | Toggle semantic room labels |
 | Left stick click | Request a system room scan when supported |
 
-Room and anchor operations need spatial permission. Pin identifiers stay in the app data directory. No room imagery is sent to the editor. These interactions require headset validation. Known blocker for stable 1.0: automatic Mac preview exit still stalls in Monado when tested without a headset.
+Room and anchor operations need spatial permission. Pin identifiers stay in the app data directory. No room imagery is sent to the editor. These interactions require headset validation. Mac preview can hang during Monado shutdown. Use the native Quest workflow for repeated edits.
 
 ## Run the checks
 

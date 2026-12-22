@@ -59,10 +59,39 @@ func run():
 	if host.bundle.size() < 180000 or not await receive(true) or not current_scene.has_node("Model"):
 		fail("add")
 		return
+	if host.resumed_at < host.CHUNK:
+		fail("restart instead of resume")
+		return
+	print("Resumed at byte ", host.resumed_at)
 	var received := current_scene.get_node("Model") as MeshInstance3D
 	if not received.mesh is SphereMesh or received.material_override.albedo_texture.get_image().get_data() != image.get_data():
 		fail("resource mismatch")
 		return
+	# Cancel an active upload and discard its temporary file, leaving the
+	# current instance and the transport available for another edit.
+	ResourceSaver.save(tex, texture)
+	var model_copy := PackedScene.new()
+	model_copy.pack(instance)
+	ResourceSaver.save(model_copy, asset)
+	host.send_scene(scene_path)
+	for i in 180:
+		host.poll()
+		await process_frame
+		if host.offset >= host.CHUNK:
+			break
+	var partial: String = client.incoming_path
+	host.cancel_reload()
+	for i in 180:
+		host.poll()
+		await process_frame
+		if client.incoming == null:
+			break
+	if partial.is_empty() or FileAccess.file_exists(partial) or host.reload_status != "cancelled" or current_scene.get_node("Model") != received:
+		fail("cancel")
+		return
+	DirAccess.remove_absolute(asset)
+	DirAccess.remove_absolute(texture)
+	print("Transfer cancellation and cleanup PASS")
 	instance.free()
 	var replacement := MeshInstance3D.new()
 	replacement.mesh = BoxMesh.new()
@@ -150,7 +179,7 @@ func answer(): return Helper.ANSWER
 	print("New scripts, relative preload, automatic state and editor defaults PASS")
 	var before := current_scene
 	host.send_scene("res://sample/main.tscn")
-	if await receive() or host.reload_status != "rejected" or current_scene != before:
+	if await receive() or host.reload_status != "rejected" or host.rejection != "P" or current_scene != before:
 		fail("wrong scene")
 		return
 	# Exercise the real sample root script and state hooks too.

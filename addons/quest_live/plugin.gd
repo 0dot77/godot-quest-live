@@ -5,6 +5,8 @@ const SAMPLE := "org.godotengine.questlive"
 var emblem: Control
 var auto_reload: CheckBox
 var reload_info: Label
+var transfer_bar: ProgressBar
+var cancel_button: Button
 var reload_due := 0
 var reload_path := ""
 var details: Label
@@ -120,6 +122,15 @@ func _enter_tree() -> void:
 	auto_reload.toggled.connect(_toggle_reload)
 	box.add_child(auto_reload)
 	reload_info = _hint(_tr("Recreates the scene, including new nodes and assets. Runtime state may reset.", "새 노드와 리소스를 포함해 씬을 다시 만듭니다. 실행 상태가 초기화될 수 있습니다."))
+	transfer_bar = ProgressBar.new()
+	transfer_bar.show_percentage = false
+	transfer_bar.custom_minimum_size.y = roundi(6 * scale)
+	transfer_bar.add_theme_stylebox_override("background", _surface(Color("102637"), 3, 0))
+	transfer_bar.add_theme_stylebox_override("fill", _surface(Color("80e3cf"), 3, 0))
+	box.add_child(transfer_bar)
+	transfer_bar.hide()
+	cancel_button = _button(box, _tr("Cancel transfer", "전송 취소"), _cancel_reload, "Stop")
+	cancel_button.hide()
 	scene_saved.connect(_saved)
 	resource_saved.connect(_resource_saved)
 	EditorInterface.get_resource_filesystem().resources_reimported.connect(_reimported)
@@ -137,10 +148,12 @@ func _enter_tree() -> void:
 	_action(box, _tr("Build, install & run", "빌드·설치 후 실행"), _rebuild, "Play").tooltip_text = _tr("Exports saved files and replaces the debug app. Restarts Quest Live.", "저장된 파일로 디버그 앱을 교체하고 다시 실행합니다.")
 	_hint(_tr("Install the updated debug APK once. Rebuild for native plugins or permissions.", "새 디버그 APK를 한 번 설치하세요. 권한·네이티브 플러그인 변경 시 다시 빌드하세요."))
 	box.add_child(HSeparator.new())
-	_heading("PippinVR · OpenXR")
+	_heading(_tr("PippinVR · Experimental", "PippinVR · 실험 기능"))
 	var vr := VR.status()
 	var runtime := _text(box, _tr("Runtime configured", "런타임 설정됨") if vr.ok else _tr("Optional · launch with vr-editor.sh", "선택 사항 · vr-editor.sh로 실행"))
 	runtime.tooltip_text = vr.message
+	if vr.ok:
+		_hint(_tr("Mac preview may hang on exit. USB hot reload runs independently.", "Mac 미리보기가 종료 중 멈출 수 있습니다. USB 핫 리로드는 독립적으로 동작합니다."))
 	status = _text(column, "")
 	status.visible = false
 	add_dock(dock)
@@ -340,7 +353,7 @@ func _toggle_reload(enabled: bool) -> void:
 
 func _saved(path_name: String) -> void:
 	var root := EditorInterface.get_edited_scene_root()
-	if auto_reload.button_pressed and root and (root.scene_file_path == path_name or bridge.dependencies.has(path_name)):
+	if auto_reload.button_pressed and root and (root.scene_file_path == path_name or (root.scene_file_path == bridge.scene_path and bridge.dependencies.has(path_name))):
 		reload_path = root.scene_file_path
 		reload_due = Time.get_ticks_msec() + 350
 
@@ -359,24 +372,57 @@ func _reload_saved() -> void:
 		return
 	bridge.send_scene(root.scene_file_path)
 
+func _cancel_reload() -> void:
+	reload_due = 0
+	bridge.cancel_reload()
+
 func _reload_feedback(root: Node) -> void:
+	if not bridge.bundle.is_empty() and (not root or root.scene_file_path != bridge.scene_path):
+		bridge.cancel_reload()
 	if reload_due and Time.get_ticks_msec() >= reload_due:
 		reload_due = 0
 		if root and root.scene_file_path == reload_path:
 			_reload_saved()
+	var active := not bridge.bundle.is_empty()
+	transfer_bar.visible = active
+	cancel_button.visible = active
+	if active:
+		transfer_bar.max_value = bridge.bundle.size()
+		transfer_bar.value = bridge.offset
+		cancel_button.disabled = not bridge.inflight.is_empty() and bridge.offset + bridge.CHUNK >= bridge.bundle.size()
 	match bridge.reload_status:
 		"":
 			return
 		"upgrade":
-			reload_info.text = _tr("Install the beta 3 debug build.", "베타 3 디버그 APK를 설치하세요.")
+			reload_info.text = _tr("Install the 1.0 debug build.", "1.0 디버그 APK를 설치하세요.")
 		"queued":
-			reload_info.text = _tr("Waiting for an updated debug app", "새 수신기가 포함된 앱 연결 대기")
+			reload_info.text = _tr("Waiting for Quest", "Quest 연결 대기")
+		"cancelled":
+			reload_info.text = _tr("Transfer cancelled", "전송 취소됨")
 		"applied":
-			reload_info.text = _tr("Scene reloaded", "씬 리로드 완료")
+			reload_info.text = _tr("Reloaded in %d ms", "리로드 완료 · %d ms") % bridge.reload_ms
 		"rejected":
-			reload_info.text = _tr("Reload failed. Check the running scene and dependencies.", "리로드 실패 · 실행 중인 씬과 리소스를 확인하세요.")
+			match bridge.rejection:
+				"P":
+					reload_info.text = _tr("Open the running main scene and retry.", "기기에서 실행 중인 메인 씬을 열고 다시 시도하세요.")
+				"K":
+					reload_info.text = _tr("Check scripts and preload paths. Tool scripts are unsupported.", "스크립트와 preload 경로를 확인하세요. 도구 스크립트는 지원하지 않습니다.")
+				"X":
+					reload_info.text = _tr("Keep an XRCamera3D in the scene.", "씬에 XRCamera3D가 필요합니다.")
+				_:
+					reload_info.text = _tr("Reload failed. Check assets and device storage.", "리로드 실패 · 리소스와 기기 여유 공간을 확인하세요.")
 		_:
-			reload_info.text = bridge.reload_status
+			if active:
+				var phase := _tr("Sending", "전송 중")
+				if not bridge.peer:
+					phase = _tr("Waiting for USB", "USB 연결 대기")
+				elif cancel_button.disabled:
+					phase = _tr("Applying", "적용 중")
+				elif bridge.resumed_at > 0:
+					phase = _tr("Resumed", "이어서 전송")
+				reload_info.text = "%s · %s · %.2f MiB" % [phase, bridge.reload_status, bridge.bundle.size() / 1048576.0]
+			else:
+				reload_info.text = bridge.reload_status
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(details):

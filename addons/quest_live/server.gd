@@ -88,6 +88,13 @@ func sign_text(value: String) -> String:
 var pending_nonce := ""
 var reply_by := 0
 var connections := 0
+var outgoing := PackedByteArray()
+var sent_bytes := 0
+var resumed_at := 0
+var scene_path := ""
+var reload_ms := 0
+var started_at := 0
+var rejection := ""
 
 func poll() -> void:
 	if not server.is_listening():
@@ -97,6 +104,7 @@ func poll() -> void:
 		peer = server.take_connection()
 		peer.set_no_delay(true)
 		connections += 1
+		outgoing.clear()
 		capable = false
 		offset = 0
 		inflight = ""
@@ -108,6 +116,9 @@ func poll() -> void:
 	peer.poll()
 	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED or now > deadline:
 		peer = null
+		return
+	if not outgoing.is_empty():
+		_flush()
 		return
 	if pending_nonce.is_empty():
 		var size := peer.get_available_bytes()
@@ -126,22 +137,42 @@ func poll() -> void:
 		failed = request.right(64) if request[48] in ["-", "N", "W"] else ""
 		if confirmed == body.sha256_text() and applied_ms < 0:
 			applied_ms = now - changed_at
-		reply_by = now + 250
+		reply_by = now if request[48] in ["C", "R"] and bundle.is_empty() else now + 250
 	# Hold one authenticated request until the scene changes or a heartbeat is due.
 	var payload := body
 	if capable and not bundle.is_empty():
 		payload = _chunk()
-	elif body.is_empty() or body.length() > 130000 or confirmed == body.sha256_text():
+	elif body.is_empty() or body.length() > 130000 or confirmed == body.sha256_text() or failed == body.sha256_text():
 		if now < reply_by:
 			return
 		payload = "="
 	var reply := sign_text(pending_nonce + payload) + payload + "\n"
-	if peer.put_data(reply.to_utf8_buffer()) != OK:
-		peer = null
-		return
+	outgoing = reply.to_utf8_buffer()
+	sent_bytes = 0
+	_flush()
 	pending_nonce = ""
 	last_served = now
 	deadline = now + (15000 if payload.begins_with("!") else 1500)
+
+# Never block the editor while a sleeping headset stops reading.
+func _flush() -> void:
+	var result := peer.put_partial_data(outgoing if sent_bytes == 0 else outgoing.slice(sent_bytes))
+	if result[0] != OK:
+		peer = null
+		outgoing.clear()
+		return
+	sent_bytes += int(result[1])
+	if sent_bytes == outgoing.size():
+		outgoing.clear()
+
+func cancel_reload() -> void:
+	if bundle.is_empty():
+		return
+	revision = ""
+	bundle.clear()
+	inflight = ""
+	offset = 0
+	reload_status = "cancelled"
 
 # A signed stop-and-wait transfer shares the live connection. Each chunk
 # fits the existing packet limit. A new save supersedes any partial upload.
@@ -158,6 +189,11 @@ func send_scene(path: String) -> void:
 	bundle.clear()
 	revision = ""
 	inflight = ""
+	started_at = Time.get_ticks_msec()
+	resumed_at = 0
+	rejection = ""
+	scene_path = path
+	dependencies.clear()
 	var packer := preload("bundle.gd").new()
 	var bytes := packer.build(path)
 	if bytes.is_empty() or bytes.size() > 260 * 1024 * 1024:
@@ -171,12 +207,23 @@ func send_scene(path: String) -> void:
 	reload_status = "queued"
 
 func _receipt(kind: String, digest: String) -> void:
-	capable = kind in ["V", "W", "C", "D", "E"]
+	capable = kind in ["V", "W", "C", "D", "E", "R", "P", "K", "X"]
 	if not capable and not bundle.is_empty():
 		reload_status = "upgrade"
 	if not capable or revision.is_empty():
 		return
-	if digest == revision and kind in ["D", "E"]:
+	if kind == "R" and not bundle.is_empty():
+		var pos := digest.right(8).hex_to_int()
+		if digest.left(56) == revision.left(56) and pos > 0 and pos < bundle.size() and pos % CHUNK == 0:
+			resumed_at = pos
+			offset = pos
+		else:
+			offset = 0
+		inflight = ""
+		return
+	if digest == revision and kind in ["D", "E", "P", "K", "X"]:
+		reload_ms = Time.get_ticks_msec() - started_at
+		rejection = kind if kind != "D" else ""
 		reload_status = "applied" if kind == "D" else "rejected"
 		bundle.clear()
 		inflight = ""
