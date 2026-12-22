@@ -73,3 +73,9 @@ The initial send overlapped app startup and took 4,075 ms. A deliberate TCP disc
 To repeat, connect one authorized development Quest with the matching sample installed and its private debug APK at `build/quest.apk`. Run `tests/device_reload.sh` from the repository. It restarts the sample, routes port 6088 to an isolated test host and restores the normal mapping on exit. If the test is interrupted, restart the app to restore the packaged scene. Only run it on a test session.
 
 PippinVR 1.2.0 desktop preview was probed separately. Explicitly uninitializing OpenXR in a disposable sample still produced XR_ERROR_SESSION_NOT_STOPPING and a shutdown timeout. The workaround was discarded. Desktop USB Direct, visual occlusion, denied permissions and headset sleep still need manual validation.
+
+## Spatial 0.3 development checkpoint · 2026-12-22
+
+On Quest 3, the running sample acknowledged a scene over wireless ADB. A Wi-Fi import produced an in-memory room mesh. The editor recorded nine placement actions and received nine corresponding acknowledgments. Separate USB tests confirmed changing headset poses and both optical hands, with 26 joints and 25 links per fully tracked hand.
+
+The headset reported two connected Touch controllers. The editor has yet to confirm live controller poses on hardware. Automated tests cover simultaneous optical joints and Touch input, controller priority, fallback to hands, invalid samples, stale previews and exclusion from saved scenes. Physical alignment and motion latency remain unmeasured.
