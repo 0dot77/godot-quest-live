@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased · Quest Live 1.1 development build and Spatial 0.3
+## 1.1.0 · 2026-12-23 · Includes Spatial 0.3.0
 
 - Enable wireless ADB from an authorized USB connection and restore USB-only mode from Setup. Use a trusted private network.
 - Install the optional Spatial addon to preview room geometry, adjust the section height and open saved scans offline.

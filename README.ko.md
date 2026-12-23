@@ -1,12 +1,14 @@
-# Quest Live · 1.0.0 · Godot 4.8 / macOS
+# Quest Live · 1.1.0 · Godot 4.8 / macOS
 
-**개발 버전** · [Quest Live Spatial](docs/scene-mesh.md)은 별도 플러그인이다. 저장한 스캔은 단독으로 열 수 있다. Quest에서 방을 가져오거나 샘플 큐브를 배치하려면 새 코어와 디버그 앱도 필요하다. 기존 1.0.0 ZIP에는 포함되지 않는다.
+**[Godot Asset Store에서 Quest Live 1.1.0 설치](https://store.godotengine.org/asset/0dot77/quest-live/)** · ZIP을 `project.godot`이 있는 폴더에 풀고 **프로젝트 설정 → 플러그인**에서 **Quest Live**를 켜세요. 방 미리보기가 필요하면 함께 포함된 **Quest Live Spatial**도 켜세요.
 
-**[Quest Live 1.0.0 플러그인 다운로드 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip.sha256)
+**[Quest Live Spatial 0.3.0](docs/scene-mesh.md)** · 저장한 스캔은 단독으로 열 수 있습니다. Quest에서 방을 가져오거나 샘플 큐브를 배치하려면 Quest Live와 디버그 앱이 필요합니다. 1.0에서 업데이트할 때는 디버그 APK를 한 번 다시 빌드해 설치하세요.
+
+**[Quest Live 1.1.0 플러그인 다운로드 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip.sha256)
 
 기존 프로젝트에서는 ZIP을 프로젝트 루트에 풀고 프로젝트 설정 → 플러그인에서 Quest Live를 켠다. [통합 가이드](docs/integration.md)에 따라 수신기를 연결하고 동기화 대상을 저장한 뒤 디버그 APK를 내보낸다. 샘플은 전체 저장소에만 포함된다. [MIT 라이선스](LICENSE) · [보안 안내](SECURITY.md) · [공간 메시 활용](docs/scene-mesh.md)
 
-Quest에 설치한 디버그 앱을 실행한 채 Mac의 Godot 에디터에서 씬과 코드를 수정한다. 1.0의 지원 대상은 Quest 네이티브 USB 핫 리로드다. 툴바에서 MR Device는 앱을 재시작한다. Mac의 VR Preview는 실험 기능이며 종료 시 멈출 수 있다. 이 저장소를 Godot 프로젝트로 열면 플러그인이 활성화된다. 샘플 씬은 [sample/main.tscn](sample/main.tscn)이다. 헤드셋 없이 실행하려면 다음 명령을 쓴다. 스페이스 또는 Enter로 색을 바꾸고 프레임과 입력 횟수를 확인한다.
+Quest에 설치한 디버그 앱을 실행한 채 Mac의 Godot 에디터에서 씬과 코드를 수정한다. USB로 시작하고 동기화를 확인한 뒤 무선으로 전환할 수 있다. 툴바에서 MR Device는 앱을 재시작한다. Mac의 VR Preview는 실험 기능이며 종료 시 멈출 수 있다. 이 저장소를 Godot 프로젝트로 열면 플러그인이 활성화된다. 샘플 씬은 [sample/main.tscn](sample/main.tscn)이다. 헤드셋 없이 실행하려면 다음 명령을 쓴다. 스페이스 또는 Enter로 색을 바꾸고 프레임과 입력 횟수를 확인한다.
 
 ```sh
 G=/Applications/Godot.app/Contents/MacOS/Godot
@@ -52,7 +54,7 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 | Y | 인식한 공간의 사물 분류 표시 전환 |
 | 왼쪽 스틱 누르기 | 지원 기기에서 시스템 공간 스캔 요청 |
 
-공간 데이터 권한을 허용해야 공간 기능이 켜진다. 핀 식별자는 앱 내부의 user://quest_live_pins.json에 저장한다. 방 영상은 에디터로 전송하지 않는다. Spatial 0.3 개발 버전에서 [Quest 3 실기기 검증](docs/compatibility.md)을 통해 양손과 양쪽 Touch 컨트롤러의 실시간 움직임, 손과 컨트롤러 간 자동 전환을 확인했다. 앵커 복원, 공간 분류 표시와 가림 효과는 추가 검증이 필요하다.
+공간 데이터 권한을 허용해야 공간 기능이 켜진다. 핀 식별자는 앱 내부의 user://quest_live_pins.json에 저장한다. 방 영상은 에디터로 전송하지 않는다. Spatial 0.3.0에서 [Quest 3 실기기 검증](docs/compatibility.md)을 통해 양손과 양쪽 Touch 컨트롤러의 실시간 움직임, 손과 컨트롤러 간 자동 전환을 확인했다. 앵커 복원, 공간 분류 표시와 가림 효과는 추가 검증이 필요하다.
 
 ### 다른 프로젝트에서 사용하기
 
@@ -62,13 +64,13 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 4. 선택 사항으로 독립 RefCounted 인스턴스를 담는 behavior 변수와 문자열 메타데이터 quest_script(스크립트 경로), quest_method(필수 메서드명)를 지정한다. [통합 예시](docs/integration.md)를 참고한다.
 5. 인터넷 권한이 있는 Android 디버그 빌드를 설치하고 도크에서 패키지 ID를 맞춘다. 최초 설치 버튼은 번들 샘플 전용이다. 일반 프로젝트는 adb install 후 MR Device로 실행한다.
 
-### 1.0으로 업그레이드
+### 1.1로 업그레이드
 
-기존 프로젝트를 저장하고 에디터를 닫은 뒤 애드온 폴더를 교체한다. 1.0 디버그 앱을 한 번 설치하면 대용량 전송이 끊어져도 같은 앱과 에디터가 실행 중인 동안 수신한 위치에서 이어진다. 케이블을 다시 연결한 뒤 **재연결**을 누른다. 전송 중에는 **전송 취소**로 기존 씬을 유지할 수 있다. 마지막 조각이 전송된 뒤 적용 단계에서는 취소할 수 없다. 새 저장은 대기 중인 전송을 대체한다.
+기존 프로젝트를 저장하고 에디터를 닫은 뒤 애드온 폴더를 교체한다. 1.1 디버그 앱을 한 번 설치하면 대용량 전송이 끊어져도 같은 앱과 에디터가 실행 중인 동안 수신한 위치에서 이어진다. 케이블을 다시 연결한 뒤 **재연결**을 누른다. 전송 중에는 **전송 취소**로 기존 씬을 유지할 수 있다. 마지막 조각이 전송된 뒤 적용 단계에서는 취소할 수 없다. 새 저장은 대기 중인 전송을 대체한다.
 
 ### 씬 핫 리로드
 
-1. 1.0 수신기가 포함된 디버그 APK를 한 번 설치한다. Android 내보내기가 구성되어 있으면 **설정 → 빌드·설치 후 실행**을 사용한다. 이 작업은 저장된 프로젝트를 빌드하며 기기 앱을 다시 시작한다. 에디터에서는 기기에서 실행 중인 메인 씬을 연다.
+1. 1.1 수신기가 포함된 디버그 APK를 한 번 설치한다. Android 내보내기가 구성되어 있으면 **설정 → 빌드·설치 후 실행**을 사용한다. 이 작업은 저장된 프로젝트를 빌드하며 기기 앱을 다시 시작한다. 에디터에서는 기기에서 실행 중인 메인 씬을 연다.
 2. 노드를 추가하거나 삭제하고 모델·재질을 바꾼 뒤 씬을 저장한다. **라이브 → 저장한 씬 다시 불러오기**를 누른다.
 3. **저장 시 자동 리로드**를 켜면 다음 저장부터 자동 전송된다. 첫 전송 후 참조한 외부 리소스 저장과 재가져오기도 감지한다. 새 노드의 위치까지 연속으로 편집하려면 **동기화**를 누르고 씬을 저장한다.
 4. 전체 씬은 앱 안에서 다시 만들어지며 생성자와 `_ready()`도 다시 실행된다. 같은 경로·클래스·스크립트의 노드에서는 타입이 같은 일반 변수(점수, 문자열, 벡터 등)를 자동 복원한다. `@export`와 밑줄로 시작하는 필드, 배열·딕셔너리·객체는 제외한다. 노드 메타데이터에 `quest_reset = true`를 지정하면 초기화한다. 복잡한 상태는 각 노드의 `quest_save()`와 `quest_restore(value)`에서 직접 넘긴다. 두 함수가 있으면 자동 복원을 대체한다. 샘플은 프레임 수, 입력 횟수, 배치와 Depth 설정을 복구한다. 저장하지 않은 변경이나 앱 종료 후까지 유지되는 설치 방식은 아니다.
@@ -108,7 +110,7 @@ Godot 4.8 stable에서 에디터 로드, 샘플 실행, 로컬 TCP 속성·함�
 
 세부 목표와 측정 기준은 [PLAN.md](PLAN.md)에 있다.
 
-## 개발 버전에서 무선으로 연결하기
+## 무선으로 연결하기
 
 1. Mac과 Quest를 신뢰하는 같은 Wi-Fi에 연결한다. USB를 연결하고 디버그 앱과 동기화할 씬을 연다.
 2. **Quest Live → 설정 → USB로 무선 ADB 켜기**를 누르고 안내를 확인한다. **무선 동기화 확인 완료**가 표시된 뒤 케이블을 뺀다.

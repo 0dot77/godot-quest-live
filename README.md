@@ -1,28 +1,30 @@
-# Godot Quest Live · 1.0.0
+# Godot Quest Live · 1.1.0
 
-**Development preview** · [Quest Live Spatial](docs/scene-mesh.md) is packaged separately. Open saved room scans offline or use the new core and debug APK to import a Quest room and place the sample cube from the headset. The development build also supports [wireless ADB](docs/integration.md#wireless-adb--development-build). Both features are outside the 1.0.0 release.
+**[Install Quest Live 1.1.0 from the Godot Asset Store](https://store.godotengine.org/asset/0dot77/quest-live/)** · Extract the ZIP beside `project.godot`. In **Project Settings → Plugins**, enable **Quest Live** for live edits and optionally **Quest Live Spatial** for room previews. Both are included.
+
+**[Quest Live Spatial 0.3.0](docs/scene-mesh.md)** · Preview saved scans offline or use Quest Live and the debug APK for live room imports and cube placement. When upgrading from 1.0, rebuild and install the debug APK once. Use [wireless ADB](docs/integration.md#wireless-adb--development-build) only on a trusted private network.
 
 ![Quest Live](docs/store/thumbnail.png)
 
-**[Download Quest Live 1.0.0 for Godot 4.8 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.0.0/godot-quest-live-1.0.0.zip.sha256)
+**[Download Quest Live 1.1.0 for Godot 4.8 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip.sha256)
 
 [한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
 
-Edit a running Quest app over USB from Godot 4.8 on macOS. Version 1.0 targets native Android debug builds. The optional PippinVR desktop preview is experimental. **Quest 3 acknowledged 40/40 native USB edits in one app process.** See the [hardware results](docs/compatibility.md) for scope and remaining visual checks. The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
+Edit a running Quest app over USB from Godot 4.8 on macOS. Version 1.1 targets native Android debug builds. The optional PippinVR desktop preview is experimental. **Quest 3 acknowledged 40/40 native USB edits in one app process.** See the [hardware results](docs/compatibility.md) for scope and remaining visual checks. The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
 
 ## Install in an existing project
 
 Extract the addon ZIP into the project root. Enable **Quest Live** under Project Settings → Plugins. Follow the [integration guide](docs/integration.md) to attach the debug client and mark nodes **before** the first Android export. Use **Setup** for ADB and the package ID, then **Live** to run or reconnect. Reconnect preserves the running session. [View the dock](docs/store/live.png).
 
-The ZIP contains only the addon. For the sample, use the full repository. Read the [security notes](SECURITY.md) before enabling code updates.
+The ZIP contains both addons. For the sample, use the full repository. Read the [security notes](SECURITY.md) before enabling code updates.
 
 ## Scene hot reload
 
-Install the 1.0 debug receiver once with **Setup → Build, install & run** or a manual Android debug export. Save the running scene, then use **Live → Reload saved scene** or enable **Reload on save**. Add or remove nodes, swap a model, change a material or update sync groups without reinstalling. The scene is recreated inside the app. Compatible script variables survive automatically. Use per-node state hooks for custom data. See [supported assets and limits](docs/integration.md#reload-a-saved-scene).
+Install the 1.1 debug receiver once with **Setup → Build, install & run** or a manual Android debug export. Save the running scene, then use **Live → Reload saved scene** or enable **Reload on save**. Add or remove nodes, swap a model, change a material or update sync groups without reinstalling. The scene is recreated inside the app. Compatible script variables survive automatically. Use per-node state hooks for custom data. See [supported assets and limits](docs/integration.md#reload-a-saved-scene).
 
 ### Upgrade and recover
 
-Save work and close the editor before replacing the addon. Rebuild the debug app once for 1.0. Keep both processes running after a cable interruption. Use **Reconnect USB** to restore forwarding and resume a partial upload. **Cancel transfer** keeps the current scene until the last chunk has been sent. See the [device test log](docs/compatibility.md) for timing and limitations.
+Save work and close the editor before replacing the addon. Rebuild the debug app once for 1.1. Keep both processes running after a cable interruption. Use **Reconnect USB** to restore forwarding and resume a partial upload. **Cancel transfer** keeps the current scene until the last chunk has been sent. See the [device test log](docs/compatibility.md) for timing and limitations.
 
 ## Start locally
 
@@ -58,7 +60,7 @@ Follow the [USB Direct setup](docs/vr.md). Connect in PippinVR, close the ordina
 | Y | Toggle semantic room labels |
 | Left stick click | Request a system room scan when supported |
 
-Room and anchor operations need spatial permission. Pin identifiers stay in the app data directory. No room imagery is sent to the editor. In the Spatial 0.3 development build, [Quest 3 tests](docs/compatibility.md) confirmed live tracking of both hands and both Touch controllers, including automatic switching. Anchor restoration, semantic labels and visual occlusion still need verification. Mac preview can hang during Monado shutdown. Use the native Quest workflow for repeated edits.
+Room and anchor operations need spatial permission. Pin identifiers stay in the app data directory. No room imagery is sent to the editor. In the Spatial 0.3.0 release, [Quest 3 tests](docs/compatibility.md) confirmed live tracking of both hands and both Touch controllers, including automatic switching. Anchor restoration, semantic labels and visual occlusion still need verification. Mac preview can hang during Monado shutdown. Use the native Quest workflow for repeated edits.
 
 ## Run the checks
 
