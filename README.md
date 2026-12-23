@@ -1,22 +1,26 @@
-# Godot Quest Live · 1.1.0
+# Quest Live · 1.1.0 · Godot 4.8 / macOS
 
-**[Install Quest Live 1.1.0 from the Godot Asset Store](https://store.godotengine.org/asset/0dot77/quest-live/)** · Extract the ZIP beside `project.godot`. In **Project Settings → Plugins**, enable **Quest Live** for live edits and optionally **Quest Live Spatial** for room previews. Both are included.
+Edit scenes and GDScript from Godot on your Mac while your Quest debug app keeps running. Start over USB, then switch to [wireless ADB](docs/integration.md#wireless-adb--development-build) if you need to unplug. Wireless ADB is unencrypted. Use it only on a trusted network.
 
-**[Quest Live Spatial 0.3.0](docs/scene-mesh.md)** · Preview saved scans offline or use Quest Live and the debug APK for live room imports and cube placement. When upgrading from 1.0, rebuild and install the debug APK once. Use [wireless ADB](docs/integration.md#wireless-adb--development-build) only on a trusted private network.
+[Godot Asset Store](https://store.godotengine.org/asset/0dot77/quest-live/) · [GitHub ZIP](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip) · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip.sha256)
+
+[한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 ![Quest Live](docs/store/thumbnail.png)
 
-**[Download Quest Live 1.1.0 for Godot 4.8 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip.sha256)
-
-[한국어 가이드](README.ko.md) · [Test results](docs/compatibility.md) · [Contributing](CONTRIBUTING.md)
-
-Edit a running Quest app over USB from Godot 4.8 on macOS. Version 1.1 targets native Android debug builds. The optional PippinVR desktop preview is experimental. **Quest 3 acknowledged 40/40 native USB edits in one app process.** See the [hardware results](docs/compatibility.md) for scope and remaining visual checks. The two paths share [one sample](sample/main.tscn) with a cube, tracked hands, a frame counter and a trigger counter.
-
 ## Install in an existing project
 
-Extract the addon ZIP into the project root. Enable **Quest Live** under Project Settings → Plugins. Follow the [integration guide](docs/integration.md) to attach the debug client and mark nodes **before** the first Android export. Use **Setup** for ADB and the package ID, then **Live** to run or reconnect. Reconnect preserves the running session. [View the dock](docs/store/live.png).
+Extract the ZIP beside `project.godot`. Under **Project Settings → Plugins**, enable the plugins you need.
 
-The ZIP contains both addons. For the sample, use the full repository. Read the [security notes](SECURITY.md) before enabling code updates.
+| Task | Requirements |
+| --- | --- |
+| Hot reload scenes and GDScript | Quest Live 1.1.0 |
+| Open saved `.qlroom` scans offline | [Quest Live Spatial 0.3.0](docs/scene-mesh.md) |
+| Import a room, preview live tracking or place the sample cube from Quest | Both plugins and a debug app with spatial support |
+
+Follow the [integration guide](docs/integration.md) to attach the debug client and mark nodes before exporting. In the [dock](docs/store/live.png), check ADB and the package ID under **Setup**, then use **Live** to run or reconnect. **Upgrading from 1.0?** Rebuild and install the debug APK once.
+
+The [sample scene](sample/main.tscn) comes with the full repository. In USB testing, Quest 3 acknowledged [40 of 40 edits](docs/compatibility.md) in one app process. The optional PippinVR desktop preview is experimental.
 
 ## Scene hot reload
 

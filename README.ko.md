@@ -1,14 +1,26 @@
 # Quest Live · 1.1.0 · Godot 4.8 / macOS
 
-**[Godot Asset Store에서 Quest Live 1.1.0 설치](https://store.godotengine.org/asset/0dot77/quest-live/)** · ZIP을 `project.godot`이 있는 폴더에 풀고 **프로젝트 설정 → 플러그인**에서 **Quest Live**를 켜세요. 방 미리보기가 필요하면 함께 포함된 **Quest Live Spatial**도 켜세요.
+Quest에서 디버그 앱을 실행한 채 Mac의 Godot 에디터에서 씬과 GDScript를 수정하세요. USB로 시작해 [무선 ADB](#무선으로-연결하기)로 전환할 수 있습니다. 무선 연결은 암호화되지 않으므로 신뢰하는 네트워크에서만 사용하세요.
 
-**[Quest Live Spatial 0.3.0](docs/scene-mesh.md)** · 저장한 스캔은 단독으로 열 수 있습니다. Quest에서 방을 가져오거나 샘플 큐브를 배치하려면 Quest Live와 디버그 앱이 필요합니다. 1.0에서 업데이트할 때는 디버그 APK를 한 번 다시 빌드해 설치하세요.
+[Godot Asset Store](https://store.godotengine.org/asset/0dot77/quest-live/) · [GitHub ZIP](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip) · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip.sha256)
 
-**[Quest Live 1.1.0 플러그인 다운로드 (ZIP)](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip)** · [SHA-256](https://github.com/0dot77/godot-quest-live/releases/download/v1.1.0/quest-live-1.1.0.zip.sha256)
+[English](README.md) · [검증 결과](docs/compatibility.md) · [보안 안내](SECURITY.md) · [MIT 라이선스](LICENSE)
 
-기존 프로젝트에서는 ZIP을 프로젝트 루트에 풀고 프로젝트 설정 → 플러그인에서 Quest Live를 켠다. [통합 가이드](docs/integration.md)에 따라 수신기를 연결하고 동기화 대상을 저장한 뒤 디버그 APK를 내보낸다. 샘플은 전체 저장소에만 포함된다. [MIT 라이선스](LICENSE) · [보안 안내](SECURITY.md) · [공간 메시 활용](docs/scene-mesh.md)
+## 기존 프로젝트에 설치
 
-Quest에 설치한 디버그 앱을 실행한 채 Mac의 Godot 에디터에서 씬과 코드를 수정한다. USB로 시작하고 동기화를 확인한 뒤 무선으로 전환할 수 있다. 툴바에서 MR Device는 앱을 재시작한다. Mac의 VR Preview는 실험 기능이며 종료 시 멈출 수 있다. 이 저장소를 Godot 프로젝트로 열면 플러그인이 활성화된다. 샘플 씬은 [sample/main.tscn](sample/main.tscn)이다. 헤드셋 없이 실행하려면 다음 명령을 쓴다. 스페이스 또는 Enter로 색을 바꾸고 프레임과 입력 횟수를 확인한다.
+ZIP을 `project.godot`이 있는 폴더에 풀고 **프로젝트 설정 → 플러그인**에서 필요한 플러그인을 켜세요.
+
+| 작업 | 플러그인 |
+| --- | --- |
+| 씬과 GDScript 핫 리로드 | Quest Live 1.1.0 |
+| 저장한 `.qlroom` 파일을 오프라인으로 열기 | [Quest Live Spatial 0.3.0](docs/scene-mesh.md) |
+| Quest에서 방 가져오기, 실시간 추적 보기, 샘플 큐브 배치 | 두 플러그인과 공간 기능을 지원하는 디버그 앱 |
+
+[기존 프로젝트 연결 방법](#다른-프로젝트에서-사용하기)에 따라 수신기와 동기화 대상을 설정하세요. **1.0에서 업그레이드할 때는 디버그 APK를 한 번 다시 빌드해 설치하세요.**
+
+## 샘플 실행
+
+[sample/main.tscn](sample/main.tscn)은 전체 저장소에 포함됩니다. 헤드셋 없이 테스트하려면 저장소 루트에서 다음 명령을 실행한 뒤 스페이스 또는 Enter로 큐브 색을 바꿔 보세요.
 
 ```sh
 G=/Applications/Godot.app/Contents/MacOS/Godot
@@ -58,7 +70,7 @@ G=/Applications/Godot.app/Contents/MacOS/Godot
 
 ### 다른 프로젝트에서 사용하기
 
-1. `tools/package-addon.sh`로 애드온 ZIP을 생성해 대상 프로젝트 루트에 풀고 플러그인을 활성화한다.
+1. Quest Live를 켠 뒤 실행할 씬을 열고 **설정**에서 Android 패키지 ID를 확인한다.
 2. 실행할 씬 루트의 `_ready()`에서 `preload("res://addons/quest_live/runtime/live.gd").attach(self)`를 한 번 호출한다.
 3. 에디터에서 씬 소유 Node3D들을 선택한 뒤 도크의 **라이브 → 동기화**를 누르고 저장한다. XR 추적 노드는 제외한다.
 4. 선택 사항으로 독립 RefCounted 인스턴스를 담는 behavior 변수와 문자열 메타데이터 quest_script(스크립트 경로), quest_method(필수 메서드명)를 지정한다. [통합 예시](docs/integration.md)를 참고한다.
